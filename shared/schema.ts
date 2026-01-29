@@ -6,6 +6,9 @@ export type UserRole = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
 // Pond status
 export type PondStatus = 'GOOD' | 'WARNING' | 'BAD';
 
+// Health status for daily reports
+export type HealthStatus = 'GOOD' | 'OBSERVING' | 'BAD';
+
 // Alert severity
 export type AlertSeverity = 'CRITICAL' | 'WARNING';
 
@@ -35,6 +38,7 @@ export interface Pond {
   status: PondStatus;
   sizeM2: number;
   depthM: number;
+  isActive: boolean;
 }
 
 // Sensor reading interface
@@ -57,6 +61,8 @@ export interface DailyReportData {
   adgGPerDay: number;
   foodAmount: number;
   numberOfFeed: number;
+  feedTypeKey?: string;
+  healthStatus: HealthStatus;
   mortalityKg: number;
   dissolvedOxygen: number;
   temperature: number;
@@ -65,9 +71,18 @@ export interface DailyReportData {
   turbidity?: number;
   treatments: Treatment[];
   supplements: Supplement[];
+  diagnoses: ReportDiagnosis[];
   observations?: string;
   submittedBy: string;
   submittedAt: string;
+}
+
+// Report diagnosis entry
+export interface ReportDiagnosis {
+  typeKey: string;
+  typeName: string;
+  severity: DiagnosisSeverity;
+  notes?: string;
 }
 
 // Treatment interface
@@ -210,6 +225,26 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const reportDiagnosisSchema = z.object({
+  typeKey: z.string().min(1, "Disease type is required"),
+  severity: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  notes: z.string().optional(),
+});
+
+export const treatmentInputSchema = z.object({
+  typeKey: z.string().min(1, "Treatment type is required"),
+  dosage: z.number().min(0),
+  unit: z.string(),
+  notes: z.string().optional(),
+});
+
+export const supplementInputSchema = z.object({
+  typeKey: z.string().min(1, "Supplement type is required"),
+  dosage: z.number().min(0),
+  unit: z.string(),
+  notes: z.string().optional(),
+});
+
 export const dailyReportSchema = z.object({
   pondId: z.string().min(1, "Pond is required"),
   date: z.string().min(1, "Date is required"),
@@ -218,16 +253,42 @@ export const dailyReportSchema = z.object({
   adgGPerDay: z.number().min(0, "ADG must be positive"),
   foodAmount: z.number().min(0, "Food amount must be positive"),
   numberOfFeed: z.number().min(1, "Number of feeds must be at least 1"),
+  feedTypeKey: z.string().optional(),
+  healthStatus: z.enum(['GOOD', 'OBSERVING', 'BAD']).default('GOOD'),
+  mortalityKg: z.number().min(0, "Mortality must be positive"),
   dissolvedOxygen: z.number().min(0).max(20, "DO must be between 0-20 mg/L"),
   temperature: z.number().min(20).max(40, "Temperature must be between 20-40°C"),
   pH: z.number().min(0).max(14, "pH must be between 0-14"),
-  mortalityKg: z.number().min(0, "Mortality must be positive"),
   salinity: z.number().optional(),
   turbidity: z.number().optional(),
   observations: z.string().optional(),
+  treatments: z.array(treatmentInputSchema).optional(),
+  supplements: z.array(supplementInputSchema).optional(),
+  diagnoses: z.array(reportDiagnosisSchema).optional(),
 });
 
 export type DailyReportInput = z.infer<typeof dailyReportSchema>;
+
+export const pondCreateSchema = z.object({
+  pondId: z.string().min(1, "Pond ID is required"),
+  groupZone: z.string().min(1, "Zone is required"),
+  currentShrimpTypeKey: z.string().min(1, "Shrimp type is required"),
+  sizeM2: z.number().min(1, "Size must be at least 1 m²"),
+  depthM: z.number().min(0.5, "Depth must be at least 0.5 m"),
+});
+
+export type PondCreateInput = z.infer<typeof pondCreateSchema>;
+
+export const pondUpdateSchema = z.object({
+  pondId: z.string().min(1, "Pond ID is required").optional(),
+  status: z.enum(['GOOD', 'WARNING', 'BAD']).optional(),
+  currentShrimpTypeKey: z.string().optional(),
+  sizeM2: z.number().positive().optional(),
+  depthM: z.number().positive().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export type PondUpdateInput = z.infer<typeof pondUpdateSchema>;
 
 export const pondTransferSchema = z.object({
   sourcePondId: z.string().min(1, "Source pond is required"),

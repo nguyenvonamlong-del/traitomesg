@@ -11,6 +11,9 @@ import {
   Check,
   Eye,
   EyeOff,
+  Stethoscope,
+  Pill,
+  Sparkles,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +40,8 @@ import {
   PieChart,
   Pie,
   Cell,
+  ReferenceLine,
+  ReferenceDot,
 } from 'recharts';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
@@ -57,9 +62,12 @@ const CHART_COLORS = [
 
 export default function DashboardPage() {
   const { t, language } = useLanguage();
-  const { ponds, alerts, dailyReports, diagnoses } = useAppData();
+  const { ponds, alerts, dailyReports, diagnoses, diagnosisTypes, treatmentTypes, supplementTypes } = useAppData();
   const [selectedPonds, setSelectedPonds] = useState<string[]>(['A1', 'A2', 'A3']);
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(['sizeG', 'adgGPerDay']);
+  const [selectedDiagnoses, setSelectedDiagnoses] = useState<string[]>([]);
+  const [selectedTreatments, setSelectedTreatments] = useState<string[]>([]);
+  const [selectedSupplements, setSelectedSupplements] = useState<string[]>([]);
   const [showDiagnoses, setShowDiagnoses] = useState(true);
   const [copied, setCopied] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
@@ -112,14 +120,39 @@ export default function DashboardPage() {
   }, [dailyReports]);
 
   const metrics = [
-    { key: 'sizeG', label: t('metrics.size') },
-    { key: 'adgGPerDay', label: t('metrics.adg') },
-    { key: 'foodAmount', label: t('metrics.feed') },
-    { key: 'mortalityKg', label: t('metrics.mortality') },
-    { key: 'temperature', label: t('metrics.temperature') },
-    { key: 'dissolvedOxygen', label: t('metrics.dissolvedOxygen') },
-    { key: 'pH', label: t('metrics.pH') },
+    { key: 'sizeG', label: t('metrics.size'), category: 'metrics' },
+    { key: 'adgGPerDay', label: t('metrics.adg'), category: 'metrics' },
+    { key: 'foodAmount', label: t('metrics.feed'), category: 'metrics' },
+    { key: 'mortalityKg', label: t('metrics.mortality'), category: 'metrics' },
+    { key: 'temperature', label: t('metrics.temperature'), category: 'metrics' },
+    { key: 'dissolvedOxygen', label: t('metrics.dissolvedOxygen'), category: 'metrics' },
+    { key: 'pH', label: t('metrics.pH'), category: 'metrics' },
   ];
+
+  const toggleDiagnosis = (key: string) => {
+    setSelectedDiagnoses((prev) =>
+      prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]
+    );
+  };
+
+  const toggleTreatment = (key: string) => {
+    setSelectedTreatments((prev) =>
+      prev.includes(key) ? prev.filter((t) => t !== key) : [...prev, key]
+    );
+  };
+
+  const toggleSupplement = (key: string) => {
+    setSelectedSupplements((prev) =>
+      prev.includes(key) ? prev.filter((s) => s !== key) : [...prev, key]
+    );
+  };
+
+  // Get diagnoses for selected ponds that match the selected diagnosis types
+  const relevantDiagnoses = useMemo(() => {
+    return diagnoses.filter(
+      (d) => selectedPonds.includes(d.pondId) && selectedDiagnoses.includes(d.typeKey)
+    );
+  }, [diagnoses, selectedPonds, selectedDiagnoses]);
 
   const togglePond = (pondId: string) => {
     setSelectedPonds((prev) =>
@@ -395,16 +428,20 @@ export default function DashboardPage() {
               data-testid="button-toggle-diagnoses"
             >
               {showDiagnoses ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-              {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+              {language === 'en' ? 'Show Markers' : 'Hiển thị đánh dấu'}
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="grid lg:grid-cols-4 gap-6">
+        <CardContent className="space-y-6">
+          {/* Selectors Row - Side by Side */}
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Pond Selection */}
             <div>
-              <h4 className="text-sm font-medium mb-3">{t('dashboard.selectPonds')}</h4>
-              <ScrollArea className="h-48 border rounded-lg p-3">
+              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                <Waves className="h-4 w-4" />
+                {t('dashboard.selectPonds')}
+              </h4>
+              <ScrollArea className="h-40 border rounded-lg p-3">
                 <div className="space-y-2">
                   {pondsWithReports.map((pondId) => (
                     <div key={pondId} className="flex items-center gap-2">
@@ -423,10 +460,13 @@ export default function DashboardPage() {
               </ScrollArea>
             </div>
 
-            {/* Metric Selection */}
+            {/* Standard Metrics Selection */}
             <div>
-              <h4 className="text-sm font-medium mb-3">{t('dashboard.selectMetrics')}</h4>
-              <ScrollArea className="h-48 border rounded-lg p-3">
+              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                <Activity className="h-4 w-4" />
+                {t('dashboard.selectMetrics')}
+              </h4>
+              <ScrollArea className="h-40 border rounded-lg p-3">
                 <div className="space-y-2">
                   {metrics.map((metric) => (
                     <div key={metric.key} className="flex items-center gap-2">
@@ -445,69 +485,164 @@ export default function DashboardPage() {
               </ScrollArea>
             </div>
 
-            {/* Chart */}
-            <div className="lg:col-span-2">
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis
-                      dataKey="doc"
-                      label={{ value: t('metrics.doc'), position: 'insideBottom', offset: -5 }}
-                      className="text-xs"
-                    />
-                    <YAxis className="text-xs" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '8px',
+            {/* Diagnoses Selection */}
+            <div>
+              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                <Stethoscope className="h-4 w-4 text-red-500" />
+                {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+              </h4>
+              <ScrollArea className="h-40 border rounded-lg p-3">
+                <div className="space-y-2">
+                  {diagnosisTypes.map((type) => (
+                    <div key={type.key} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`diag-${type.key}`}
+                        checked={selectedDiagnoses.includes(type.key)}
+                        onCheckedChange={() => toggleDiagnosis(type.key)}
+                        data-testid={`checkbox-diagnosis-${type.key}`}
+                      />
+                      <label htmlFor={`diag-${type.key}`} className="text-sm cursor-pointer">
+                        {language === 'en' ? type.nameEn : type.nameVi}
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+
+            {/* Treatments & Supplements Selection */}
+            <div>
+              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                <Pill className="h-4 w-4 text-blue-500" />
+                {language === 'en' ? 'Treatments & Supplements' : 'Điều trị & Bổ sung'}
+              </h4>
+              <ScrollArea className="h-40 border rounded-lg p-3">
+                <div className="space-y-2">
+                  <div className="text-xs font-medium text-muted-foreground mb-1">
+                    {language === 'en' ? 'Treatments' : 'Điều trị'}
+                  </div>
+                  {treatmentTypes.map((type) => (
+                    <div key={type.key} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`treat-${type.key}`}
+                        checked={selectedTreatments.includes(type.key)}
+                        onCheckedChange={() => toggleTreatment(type.key)}
+                        data-testid={`checkbox-treatment-${type.key}`}
+                      />
+                      <label htmlFor={`treat-${type.key}`} className="text-sm cursor-pointer">
+                        {language === 'en' ? type.nameEn : type.nameVi}
+                      </label>
+                    </div>
+                  ))}
+                  <div className="text-xs font-medium text-muted-foreground mt-3 mb-1">
+                    {language === 'en' ? 'Supplements' : 'Bổ sung'}
+                  </div>
+                  {supplementTypes.map((type) => (
+                    <div key={type.key} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`supp-${type.key}`}
+                        checked={selectedSupplements.includes(type.key)}
+                        onCheckedChange={() => toggleSupplement(type.key)}
+                        data-testid={`checkbox-supplement-${type.key}`}
+                      />
+                      <label htmlFor={`supp-${type.key}`} className="text-sm cursor-pointer">
+                        {language === 'en' ? type.nameEn : type.nameVi}
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+          </div>
+
+          {/* Chart - Full Width */}
+          <div className="w-full">
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis
+                    dataKey="doc"
+                    label={{ value: t('metrics.doc'), position: 'insideBottom', offset: -5 }}
+                    className="text-xs"
+                  />
+                  <YAxis className="text-xs" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px',
+                    }}
+                  />
+                  <Legend />
+                  {selectedPonds.flatMap((pondId, pondIndex) =>
+                    selectedMetrics.map((metric, metricIndex) => (
+                      <Line
+                        key={`${pondId}_${metric}`}
+                        type="monotone"
+                        dataKey={`${pondId}_${metric}`}
+                        name={`${pondId} - ${metrics.find((m) => m.key === metric)?.label || metric}`}
+                        stroke={CHART_COLORS[(pondIndex + metricIndex) % CHART_COLORS.length]}
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                    ))
+                  )}
+                  {/* Diagnosis markers as reference lines */}
+                  {showDiagnoses && relevantDiagnoses.map((d) => (
+                    <ReferenceLine
+                      key={d.id}
+                      x={d.doc}
+                      stroke={d.severity === 'HIGH' ? 'hsl(0, 72%, 51%)' : d.severity === 'MEDIUM' ? 'hsl(45, 93%, 47%)' : 'hsl(200, 85%, 45%)'}
+                      strokeDasharray="5 5"
+                      strokeWidth={2}
+                      label={{
+                        value: '⚠',
+                        position: 'top',
+                        fill: d.severity === 'HIGH' ? 'hsl(0, 72%, 51%)' : d.severity === 'MEDIUM' ? 'hsl(45, 93%, 47%)' : 'hsl(200, 85%, 45%)',
+                        fontSize: 16,
                       }}
                     />
-                    <Legend />
-                    {selectedPonds.flatMap((pondId, pondIndex) =>
-                      selectedMetrics.map((metric, metricIndex) => (
-                        <Line
-                          key={`${pondId}_${metric}`}
-                          type="monotone"
-                          dataKey={`${pondId}_${metric}`}
-                          name={`${pondId} - ${metrics.find((m) => m.key === metric)?.label || metric}`}
-                          stroke={CHART_COLORS[(pondIndex + metricIndex) % CHART_COLORS.length]}
-                          strokeWidth={2}
-                          dot={false}
-                        />
-                      ))
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-
-              {/* Diagnoses Legend */}
-              {showDiagnoses && diagnoses.length > 0 && (
-                <div className="mt-4 p-3 bg-muted/50 rounded-lg">
-                  <h5 className="text-sm font-medium mb-2">
-                    {language === 'en' ? 'Diagnoses Events' : 'Sự kiện chẩn đoán'}
-                  </h5>
-                  <div className="space-y-1">
-                    {diagnoses.filter((d) => selectedPonds.includes(d.pondId)).map((d) => (
-                      <div key={d.id} className="flex items-center gap-2 text-sm">
-                        <Badge
-                          variant={
-                            d.severity === 'HIGH' ? 'destructive' :
-                            d.severity === 'MEDIUM' ? 'secondary' : 'outline'
-                          }
-                          className="text-xs"
-                        >
-                          {d.severity}
-                        </Badge>
-                        <span className="text-muted-foreground">DOC {d.doc}:</span>
-                        <span>{d.pondId} - {language === 'en' ? d.description : d.descriptionVi}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
             </div>
+
+            {/* Diagnoses Legend */}
+            {showDiagnoses && relevantDiagnoses.length > 0 && (
+              <div className="mt-4 p-3 bg-muted/50 rounded-lg">
+                <h5 className="text-sm font-medium mb-2 flex items-center gap-2">
+                  <Stethoscope className="h-4 w-4" />
+                  {language === 'en' ? 'Diagnosis Events (shown as markers)' : 'Sự kiện chẩn đoán (hiển thị trên biểu đồ)'}
+                </h5>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {relevantDiagnoses.map((d) => (
+                    <div key={d.id} className="flex items-center gap-2 text-sm p-2 bg-background rounded">
+                      <Badge
+                        variant={
+                          d.severity === 'HIGH' ? 'destructive' :
+                          d.severity === 'MEDIUM' ? 'secondary' : 'outline'
+                        }
+                        className="text-xs"
+                      >
+                        {d.severity}
+                      </Badge>
+                      <span className="text-muted-foreground">DOC {d.doc}:</span>
+                      <span className="truncate">{d.pondId} - {language === 'en' ? d.typeName : d.typeName}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Show hint if no diagnoses selected */}
+            {selectedDiagnoses.length === 0 && (
+              <p className="text-sm text-muted-foreground mt-2 text-center">
+                {language === 'en' 
+                  ? 'Select diagnoses above to see markers on the chart'
+                  : 'Chọn chẩn đoán ở trên để xem đánh dấu trên biểu đồ'}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

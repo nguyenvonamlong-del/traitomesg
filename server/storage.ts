@@ -28,6 +28,7 @@ export interface IStorage {
   // Pond operations
   getPonds(): Promise<Pond[]>;
   getPond(pondId: string): Promise<Pond | undefined>;
+  createPond(pond: Omit<Pond, 'status' | 'isActive' | 'shrimpType'>): Promise<Pond>;
   updatePond(pondId: string, updates: Partial<Pond>): Promise<Pond | undefined>;
   
   // Sensor operations
@@ -100,6 +101,7 @@ function generatePonds(): Pond[] {
         status,
         sizeM2: 500 + Math.floor(Math.random() * 500),
         depthM: 1.2 + Math.random() * 0.6,
+        isActive: true,
       });
     }
   });
@@ -142,8 +144,10 @@ function generateDailyReports(): DailyReportData[] {
         dissolvedOxygen: 5 + Math.random() * 3,
         temperature: 27 + Math.random() * 3,
         pH: 7.5 + Math.random() * 1,
+        healthStatus: 'GOOD',
         treatments: [],
         supplements: [],
+        diagnoses: [],
         submittedBy: 'system',
         submittedAt: date.toISOString(),
       });
@@ -378,9 +382,44 @@ export class MemStorage implements IStorage {
     return this.ponds.get(pondId);
   }
   
+  async createPond(pondData: Omit<Pond, 'status' | 'isActive' | 'shrimpType'>): Promise<Pond> {
+    const shrimpTypes: Record<string, string> = {
+      vannamei: 'Vannamei',
+      black_tiger: 'Black Tiger',
+      monodon: 'Monodon',
+    };
+    const pond: Pond = {
+      ...pondData,
+      shrimpType: shrimpTypes[pondData.currentShrimpTypeKey] || pondData.currentShrimpTypeKey,
+      status: 'GOOD',
+      isActive: true,
+    };
+    this.ponds.set(pond.pondId, pond);
+    return pond;
+  }
+  
   async updatePond(pondId: string, updates: Partial<Pond>): Promise<Pond | undefined> {
     const pond = this.ponds.get(pondId);
     if (!pond) return undefined;
+    
+    // If updating currentShrimpTypeKey, also update shrimpType
+    if (updates.currentShrimpTypeKey) {
+      const shrimpTypes: Record<string, string> = {
+        vannamei: 'Vannamei',
+        black_tiger: 'Black Tiger',
+        monodon: 'Monodon',
+      };
+      updates.shrimpType = shrimpTypes[updates.currentShrimpTypeKey] || updates.currentShrimpTypeKey;
+    }
+    
+    // If changing pondId, need to re-key in the map
+    if (updates.pondId && updates.pondId !== pondId) {
+      const updated = { ...pond, ...updates };
+      this.ponds.delete(pondId);
+      this.ponds.set(updates.pondId, updated);
+      return updated;
+    }
+    
     const updated = { ...pond, ...updates };
     this.ponds.set(pondId, updated);
     return updated;

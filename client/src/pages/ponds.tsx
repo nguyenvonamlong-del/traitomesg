@@ -1,10 +1,27 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'wouter';
-import { Search, Waves, Thermometer, Droplets, Activity, ArrowRightLeft, Eye } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Search, Waves, Thermometer, Droplets, Activity, ArrowRightLeft, Eye, Plus, Edit, Power, PowerOff } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import {
   Select,
   SelectContent,
@@ -15,28 +32,80 @@ import {
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
 import { useAuth } from '@/contexts/auth-context';
+import { useToast } from '@/hooks/use-toast';
 import { TransferPondModal } from '@/components/transfer-pond-modal';
-import type { PondStatus } from '@shared/schema';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { pondCreateSchema, type Pond, type PondStatus } from '@shared/schema';
+import { z } from 'zod';
+
+const editPondSchema = z.object({
+  pondId: z.string().min(1, "Pond ID is required"),
+  sizeM2: z.number().min(1, "Size must be at least 1 m²"),
+  depthM: z.number().min(0.5, "Depth must be at least 0.5 m"),
+  currentShrimpTypeKey: z.string().min(1, "Shrimp type is required"),
+  status: z.enum(['GOOD', 'WARNING', 'BAD']),
+});
 
 export default function PondsPage() {
   const { t, language } = useLanguage();
-  const { ponds, getLatestSensorReading } = useAppData();
-  const { canAccessPond, hasPermission } = useAuth();
+  const { ponds, shrimpTypes } = useAppData();
+  const { canAccessPond, hasPermission, user } = useAuth();
+  const { toast } = useToast();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<PondStatus | 'ALL'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<PondStatus | 'ALL' | 'INACTIVE'>('ALL');
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedPond, setSelectedPond] = useState<Pond | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const canManagePonds = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+
+  const createForm = useForm({
+    resolver: zodResolver(pondCreateSchema),
+    defaultValues: {
+      pondId: '',
+      groupZone: 'A',
+      currentShrimpTypeKey: 'vannamei',
+      sizeM2: 500,
+      depthM: 1.5,
+    },
+  });
+
+  const editForm = useForm({
+    resolver: zodResolver(editPondSchema),
+    defaultValues: {
+      pondId: '',
+      sizeM2: 500,
+      depthM: 1.5,
+      currentShrimpTypeKey: 'vannamei',
+      status: 'GOOD' as PondStatus,
+    },
+  });
 
   const filteredPonds = useMemo(() => {
     return ponds.filter((pond) => {
       const matchesSearch = pond.pondId.toLowerCase().includes(search.toLowerCase()) ||
         pond.shrimpType.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus = statusFilter === 'ALL' || pond.status === statusFilter;
+      
+      let matchesStatus = true;
+      if (statusFilter === 'INACTIVE') {
+        matchesStatus = pond.isActive === false;
+      } else if (statusFilter !== 'ALL') {
+        matchesStatus = pond.status === statusFilter && pond.isActive !== false;
+      } else {
+        matchesStatus = pond.isActive !== false;
+      }
+      
       const hasAccess = canAccessPond(pond.pondId);
       return matchesSearch && matchesStatus && hasAccess;
     });
   }, [ponds, search, statusFilter, canAccessPond]);
 
-  const getStatusColor = (status: PondStatus) => {
+  const getStatusColor = (status: PondStatus, isActive?: boolean) => {
+    if (isActive === false) {
+      return 'bg-gray-500/10 text-gray-600 border-gray-500/30 dark:text-gray-400';
+    }
     switch (status) {
       case 'GOOD':
         return 'bg-green-500/10 text-green-600 border-green-500/30 dark:text-green-400';
@@ -47,7 +116,10 @@ export default function PondsPage() {
     }
   };
 
-  const getStatusLabel = (status: PondStatus) => {
+  const getStatusLabel = (status: PondStatus, isActive?: boolean) => {
+    if (isActive === false) {
+      return language === 'en' ? 'Inactive' : 'Không hoạt động';
+    }
     switch (status) {
       case 'GOOD':
         return t('status.good');
@@ -57,6 +129,91 @@ export default function PondsPage() {
         return t('status.bad');
     }
   };
+
+  const handleCreatePond = async (data: z.infer<typeof pondCreateSchema>) => {
+    setIsLoading(true);
+    try {
+      await apiRequest('POST', '/api/ponds', data);
+      await queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
+      toast({
+        title: language === 'en' ? 'Pond Created' : 'Ao đã được tạo',
+        description: language === 'en' ? `Pond ${data.pondId} has been created.` : `Ao ${data.pondId} đã được tạo.`,
+      });
+      setIsCreateModalOpen(false);
+      createForm.reset();
+    } catch (error: any) {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message || (language === 'en' ? 'Failed to create pond' : 'Không thể tạo ao'),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEditPond = async (data: z.infer<typeof editPondSchema>) => {
+    if (!selectedPond) return;
+    setIsLoading(true);
+    try {
+      await apiRequest('PATCH', `/api/ponds/${selectedPond.pondId}`, data);
+      await queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
+      toast({
+        title: language === 'en' ? 'Pond Updated' : 'Ao đã được cập nhật',
+        description: language === 'en' ? `Pond ${data.pondId} has been updated.` : `Ao ${data.pondId} đã được cập nhật.`,
+      });
+      setIsEditModalOpen(false);
+      setSelectedPond(null);
+    } catch (error: any) {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message || (language === 'en' ? 'Failed to update pond' : 'Không thể cập nhật ao'),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleToggleActive = async (pond: Pond) => {
+    setIsLoading(true);
+    try {
+      await apiRequest('PATCH', `/api/ponds/${pond.pondId}`, { isActive: !pond.isActive });
+      await queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
+      toast({
+        title: pond.isActive 
+          ? (language === 'en' ? 'Pond Deactivated' : 'Ao đã ngừng hoạt động')
+          : (language === 'en' ? 'Pond Activated' : 'Ao đã kích hoạt'),
+        description: pond.isActive
+          ? (language === 'en' ? `Pond ${pond.pondId} is now inactive.` : `Ao ${pond.pondId} hiện không hoạt động.`)
+          : (language === 'en' ? `Pond ${pond.pondId} is now active.` : `Ao ${pond.pondId} hiện đang hoạt động.`),
+      });
+    } catch (error: any) {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const openEditModal = (pond: Pond, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedPond(pond);
+    editForm.reset({
+      pondId: pond.pondId,
+      sizeM2: pond.sizeM2,
+      depthM: pond.depthM,
+      currentShrimpTypeKey: pond.currentShrimpTypeKey,
+      status: pond.status,
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const { getLatestSensorReading } = useAppData();
 
   return (
     <div className="space-y-6">
@@ -70,16 +227,28 @@ export default function PondsPage() {
             {language === 'en' ? 'Manage and monitor all ponds' : 'Quản lý và giám sát tất cả ao'}
           </p>
         </div>
-        {hasPermission('bulk_operations') && (
-          <Button
-            className="gradient-bg border-0"
-            onClick={() => setIsTransferModalOpen(true)}
-            data-testid="button-transfer-pond"
-          >
-            <ArrowRightLeft className="h-4 w-4 mr-2" />
-            {t('ponds.transfer')}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canManagePonds && (
+            <Button
+              className="gradient-bg border-0"
+              onClick={() => setIsCreateModalOpen(true)}
+              data-testid="button-create-pond"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              {language === 'en' ? 'Create Pond' : 'Tạo ao'}
+            </Button>
+          )}
+          {hasPermission('bulk_operations') && (
+            <Button
+              variant="outline"
+              onClick={() => setIsTransferModalOpen(true)}
+              data-testid="button-transfer-pond"
+            >
+              <ArrowRightLeft className="h-4 w-4 mr-2" />
+              {t('ponds.transfer')}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Filters */}
@@ -96,7 +265,7 @@ export default function PondsPage() {
         </div>
         <Select
           value={statusFilter}
-          onValueChange={(value) => setStatusFilter(value as PondStatus | 'ALL')}
+          onValueChange={(value) => setStatusFilter(value as PondStatus | 'ALL' | 'INACTIVE')}
         >
           <SelectTrigger className="w-full sm:w-48" data-testid="select-status-filter">
             <SelectValue placeholder={t('ponds.filterStatus')} />
@@ -106,6 +275,7 @@ export default function PondsPage() {
             <SelectItem value="GOOD">{t('status.good')}</SelectItem>
             <SelectItem value="WARNING">{t('status.warning')}</SelectItem>
             <SelectItem value="BAD">{t('status.bad')}</SelectItem>
+            <SelectItem value="INACTIVE">{language === 'en' ? 'Inactive' : 'Không hoạt động'}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -122,7 +292,7 @@ export default function PondsPage() {
             return (
               <Link key={pond.pondId} href={`/app/ponds/${pond.pondId}`}>
                 <Card
-                  className="cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5"
+                  className={`cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5 ${pond.isActive === false ? 'opacity-60' : ''}`}
                   data-testid={`card-pond-${pond.pondId}`}
                 >
                   <CardContent className="p-4">
@@ -138,8 +308,8 @@ export default function PondsPage() {
                           </p>
                         </div>
                       </div>
-                      <Badge className={getStatusColor(pond.status)}>
-                        {getStatusLabel(pond.status)}
+                      <Badge className={getStatusColor(pond.status, pond.isActive)}>
+                        {getStatusLabel(pond.status, pond.isActive)}
                       </Badge>
                     </div>
 
@@ -154,7 +324,7 @@ export default function PondsPage() {
                       </div>
                     </div>
 
-                    {sensor && (
+                    {sensor && pond.isActive !== false && (
                       <div className="grid grid-cols-3 gap-2 pt-3 border-t">
                         <div className="flex items-center gap-1.5">
                           <Thermometer className="h-3.5 w-3.5 text-orange-500" />
@@ -171,15 +341,45 @@ export default function PondsPage() {
                       </div>
                     )}
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="w-full mt-3"
-                      data-testid={`button-view-${pond.pondId}`}
-                    >
-                      <Eye className="h-4 w-4 mr-2" />
-                      {t('ponds.viewDetails')}
-                    </Button>
+                    <div className="flex items-center gap-2 mt-3">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="flex-1"
+                        data-testid={`button-view-${pond.pondId}`}
+                      >
+                        <Eye className="h-4 w-4 mr-2" />
+                        {t('ponds.viewDetails')}
+                      </Button>
+                      {canManagePonds && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => openEditModal(pond, e)}
+                            data-testid={`button-edit-${pond.pondId}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleToggleActive(pond);
+                            }}
+                            data-testid={`button-toggle-${pond.pondId}`}
+                          >
+                            {pond.isActive === false ? (
+                              <Power className="h-4 w-4 text-green-500" />
+                            ) : (
+                              <PowerOff className="h-4 w-4 text-red-500" />
+                            )}
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               </Link>
@@ -193,6 +393,255 @@ export default function PondsPage() {
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
       />
+
+      {/* Create Pond Modal */}
+      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{language === 'en' ? 'Create New Pond' : 'Tạo ao mới'}</DialogTitle>
+            <DialogDescription>
+              {language === 'en' ? 'Add a new pond to the farm.' : 'Thêm ao mới vào trang trại.'}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...createForm}>
+            <form onSubmit={createForm.handleSubmit(handleCreatePond)} className="space-y-4">
+              <FormField
+                control={createForm.control}
+                name="pondId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Pond ID' : 'Mã ao'}</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., D1" {...field} data-testid="input-create-pond-id" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={createForm.control}
+                name="groupZone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Zone' : 'Vùng'}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-create-zone">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="A">Zone A</SelectItem>
+                        <SelectItem value="B">Zone B</SelectItem>
+                        <SelectItem value="C">Zone C</SelectItem>
+                        <SelectItem value="D">Zone D</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={createForm.control}
+                name="currentShrimpTypeKey"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Shrimp Type' : 'Loại tôm'}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-create-shrimp">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {shrimpTypes.map((type) => (
+                          <SelectItem key={type.key} value={type.key}>
+                            {language === 'en' ? type.nameEn : type.nameVi}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={createForm.control}
+                  name="sizeM2"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Size (m²)' : 'Diện tích (m²)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-create-size"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={createForm.control}
+                  name="depthM"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Depth (m)' : 'Độ sâu (m)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min={0.5}
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-create-depth"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+                  {t('common.cancel')}
+                </Button>
+                <Button type="submit" disabled={isLoading} className="gradient-bg border-0">
+                  {language === 'en' ? 'Create Pond' : 'Tạo ao'}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Pond Modal */}
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{language === 'en' ? 'Edit Pond' : 'Sửa ao'}</DialogTitle>
+            <DialogDescription>
+              {language === 'en' ? 'Update pond information.' : 'Cập nhật thông tin ao.'}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(handleEditPond)} className="space-y-4">
+              <FormField
+                control={editForm.control}
+                name="pondId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Pond ID' : 'Mã ao'}</FormLabel>
+                    <FormControl>
+                      <Input {...field} data-testid="input-edit-pond-id" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editForm.control}
+                name="currentShrimpTypeKey"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Shrimp Type' : 'Loại tôm'}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-shrimp">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {shrimpTypes.map((type) => (
+                          <SelectItem key={type.key} value={type.key}>
+                            {language === 'en' ? type.nameEn : type.nameVi}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editForm.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Status' : 'Trạng thái'}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-status">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="GOOD">{t('status.good')}</SelectItem>
+                        <SelectItem value="WARNING">{t('status.warning')}</SelectItem>
+                        <SelectItem value="BAD">{t('status.bad')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={editForm.control}
+                  name="sizeM2"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Size (m²)' : 'Diện tích (m²)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-edit-size"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editForm.control}
+                  name="depthM"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Depth (m)' : 'Độ sâu (m)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min={0.5}
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-edit-depth"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsEditModalOpen(false)}>
+                  {t('common.cancel')}
+                </Button>
+                <Button type="submit" disabled={isLoading} className="gradient-bg border-0">
+                  {t('common.save')}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

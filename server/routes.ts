@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { loginSchema, dailyReportSchema, pondTransferSchema, alertRuleSchema } from "@shared/schema";
+import { loginSchema, dailyReportSchema, pondTransferSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema } from "@shared/schema";
 import { z } from "zod";
 
 // Bulk report schema
@@ -23,14 +23,6 @@ const bulkReportSchema = z.object({
   idempotencyKey: z.string().optional(),
 });
 
-// Pond update schema
-const pondUpdateSchema = z.object({
-  status: z.enum(['GOOD', 'WARNING', 'BAD']).optional(),
-  currentShrimpTypeKey: z.string().optional(),
-  shrimpType: z.string().optional(),
-  sizeM2: z.number().positive().optional(),
-  depthM: z.number().positive().optional(),
-}).strict();
 
 // Alert status update schema
 const alertStatusUpdateSchema = z.object({
@@ -155,11 +147,48 @@ export async function registerRoutes(
     return res.json(pond);
   });
   
+  app.post("/api/ponds", async (req, res) => {
+    // Role check: Only Admin and Manager can create ponds
+    const user = (req as any).user;
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'MANAGER')) {
+      return res.status(403).json({ error: "Unauthorized: Only Admin or Manager can create ponds" });
+    }
+    
+    const result = pondCreateSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    // Check if pond already exists
+    const existingPond = await storage.getPond(result.data.pondId);
+    if (existingPond) {
+      return res.status(409).json({ error: "Pond already exists" });
+    }
+    
+    const pond = await storage.createPond(result.data);
+    return res.status(201).json(pond);
+  });
+  
   app.patch("/api/ponds/:pondId", async (req, res) => {
+    // Role check: Only Admin and Manager can update ponds
+    const user = (req as any).user;
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'MANAGER')) {
+      return res.status(403).json({ error: "Unauthorized: Only Admin or Manager can update ponds" });
+    }
+    
     const result = pondUpdateSchema.safeParse(req.body);
     
     if (!result.success) {
       return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    // If changing pondId, check new ID doesn't exist
+    if (result.data.pondId && result.data.pondId !== req.params.pondId) {
+      const existingPond = await storage.getPond(result.data.pondId);
+      if (existingPond) {
+        return res.status(409).json({ error: "Pond ID already exists" });
+      }
     }
     
     const updated = await storage.updatePond(req.params.pondId, result.data);
@@ -208,11 +237,32 @@ export async function registerRoutes(
     
     const report = await storage.createDailyReport({
       ...reportData,
+      healthStatus: reportData.healthStatus || 'GOOD',
       salinity: reportData.salinity,
       turbidity: reportData.turbidity,
       observations: reportData.observations,
-      treatments: [],
-      supplements: [],
+      treatments: (reportData.treatments || []).map((t, i) => ({
+        id: `treat-${Date.now()}-${i}`,
+        typeKey: t.typeKey,
+        typeName: t.typeKey,
+        dosage: t.dosage,
+        unit: t.unit,
+        notes: t.notes,
+      })),
+      supplements: (reportData.supplements || []).map((s, i) => ({
+        id: `supp-${Date.now()}-${i}`,
+        typeKey: s.typeKey,
+        typeName: s.typeKey,
+        dosage: s.dosage,
+        unit: s.unit,
+        notes: s.notes,
+      })),
+      diagnoses: (reportData.diagnoses || []).map((d) => ({
+        typeKey: d.typeKey,
+        typeName: d.typeKey,
+        severity: d.severity,
+        notes: d.notes,
+      })),
       submittedBy: user?.username || 'system',
       submittedAt: new Date().toISOString(),
     });

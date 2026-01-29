@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Plus, Trash2, FileText, Check } from 'lucide-react';
+import { Loader2, Plus, Trash2, FileText, Check, Heart, Stethoscope } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,10 +25,13 @@ import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
 import { useAuth } from '@/contexts/auth-context';
-import { dailyReportSchema, type DailyReportInput } from '@shared/schema';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { dailyReportSchema, type HealthStatus, type DiagnosisSeverity } from '@shared/schema';
 import { z } from 'zod';
 
 const extendedReportSchema = dailyReportSchema.extend({
+  feedTypeKey: z.string().optional(),
+  healthStatus: z.enum(['GOOD', 'OBSERVING', 'BAD']),
   treatments: z.array(z.object({
     typeKey: z.string(),
     dosage: z.number(),
@@ -41,19 +44,24 @@ const extendedReportSchema = dailyReportSchema.extend({
     unit: z.string(),
     notes: z.string().optional(),
   })).optional(),
+  diagnoses: z.array(z.object({
+    typeKey: z.string(),
+    severity: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+    notes: z.string().optional(),
+  })).optional(),
 });
 
 type ExtendedReportInput = z.infer<typeof extendedReportSchema>;
 
 export default function DailyReportPage() {
   const { t, language } = useLanguage();
-  const { ponds, treatmentTypes, supplementTypes } = useAppData();
+  const { ponds, treatmentTypes, supplementTypes, diagnosisTypes, feedTypes } = useAppData();
   const { user, canAccessPond } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const accessiblePonds = ponds.filter((p) => canAccessPond(p.pondId));
+  const accessiblePonds = ponds.filter((p) => canAccessPond(p.pondId) && p.isActive !== false);
 
   const form = useForm<ExtendedReportInput>({
     resolver: zodResolver(extendedReportSchema),
@@ -65,15 +73,18 @@ export default function DailyReportPage() {
       adgGPerDay: 0,
       foodAmount: 0,
       numberOfFeed: 4,
+      feedTypeKey: '',
+      healthStatus: 'GOOD',
+      mortalityKg: 0,
       dissolvedOxygen: 6,
       temperature: 28,
       pH: 8,
-      mortalityKg: 0,
       salinity: undefined,
       turbidity: undefined,
       observations: '',
       treatments: [],
       supplements: [],
+      diagnoses: [],
     },
   });
 
@@ -87,26 +98,60 @@ export default function DailyReportPage() {
     name: 'supplements',
   });
 
+  const { fields: diagnosisFields, append: appendDiagnosis, remove: removeDiagnosis } = useFieldArray({
+    control: form.control,
+    name: 'diagnoses',
+  });
+
   const onSubmit = async (data: ExtendedReportInput) => {
     setIsLoading(true);
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      await apiRequest('POST', '/api/reports', data);
+      await queryClient.invalidateQueries({ queryKey: ['/api/reports'] });
+      
+      setIsSuccess(true);
+      toast({
+        title: language === 'en' ? 'Report Submitted' : 'Báo cáo đã gửi',
+        description: language === 'en'
+          ? `Daily report for ${data.pondId} has been saved.`
+          : `Báo cáo hàng ngày cho ${data.pondId} đã được lưu.`,
+      });
 
-    console.log('Report submitted:', data);
-    setIsLoading(false);
-    setIsSuccess(true);
+      setTimeout(() => {
+        form.reset();
+        setIsSuccess(false);
+      }, 2000);
+    } catch (error: any) {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message || (language === 'en' ? 'Failed to submit report' : 'Không thể gửi báo cáo'),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-    toast({
-      title: language === 'en' ? 'Report Submitted' : 'Báo cáo đã gửi',
-      description: language === 'en'
-        ? `Daily report for ${data.pondId} has been saved.`
-        : `Báo cáo hàng ngày cho ${data.pondId} đã được lưu.`,
-    });
+  const getHealthStatusColor = (status: HealthStatus) => {
+    switch (status) {
+      case 'GOOD':
+        return 'text-green-600';
+      case 'OBSERVING':
+        return 'text-yellow-600';
+      case 'BAD':
+        return 'text-red-600';
+    }
+  };
 
-    setTimeout(() => {
-      form.reset();
-      setIsSuccess(false);
-    }, 2000);
+  const getSeverityColor = (severity: DiagnosisSeverity) => {
+    switch (severity) {
+      case 'LOW':
+        return 'text-blue-600';
+      case 'MEDIUM':
+        return 'text-yellow-600';
+      case 'HIGH':
+        return 'text-red-600';
+    }
   };
 
   return (
@@ -206,6 +251,182 @@ export default function DailyReportPage() {
               </CardContent>
             </Card>
 
+            {/* Health Status Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Heart className="h-5 w-5" />
+                  {language === 'en' ? 'Health Status' : 'Tình trạng sức khỏe'}
+                </CardTitle>
+                <CardDescription>
+                  {language === 'en' ? 'Overall health assessment of the shrimp' : 'Đánh giá tổng quan sức khỏe tôm'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid sm:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="healthStatus"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Health Status' : 'Tình trạng sức khỏe'}</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-health-status">
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="GOOD">
+                            <span className="text-green-600">{language === 'en' ? 'Good' : 'Tốt'}</span>
+                          </SelectItem>
+                          <SelectItem value="OBSERVING">
+                            <span className="text-yellow-600">{language === 'en' ? 'Observing' : 'Đang theo dõi'}</span>
+                          </SelectItem>
+                          <SelectItem value="BAD">
+                            <span className="text-red-600">{language === 'en' ? 'Bad' : 'Xấu'}</span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="mortalityKg"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('metrics.mortality')} (kg)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-mortality"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Diagnoses Section */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Stethoscope className="h-5 w-5" />
+                    {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+                  </CardTitle>
+                  <CardDescription>
+                    {language === 'en' ? 'Record any diseases or health issues' : 'Ghi nhận các bệnh hoặc vấn đề sức khỏe'}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendDiagnosis({ typeKey: '', severity: 'LOW', notes: '' })}
+                  data-testid="button-add-diagnosis"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  {language === 'en' ? 'Add Diagnosis' : 'Thêm chẩn đoán'}
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {diagnosisFields.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    {language === 'en' ? 'No diagnoses recorded' : 'Chưa có chẩn đoán'}
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {diagnosisFields.map((field, index) => (
+                      <div key={field.id} className="grid sm:grid-cols-4 gap-4 p-4 border rounded-lg">
+                        <FormField
+                          control={form.control}
+                          name={`diagnoses.${index}.typeKey`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Disease' : 'Bệnh'}</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid={`select-diagnosis-type-${index}`}>
+                                    <SelectValue placeholder={language === 'en' ? 'Select disease' : 'Chọn bệnh'} />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {diagnosisTypes.map((type) => (
+                                    <SelectItem key={type.key} value={type.key}>
+                                      {language === 'en' ? type.nameEn : type.nameVi}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`diagnoses.${index}.severity`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Severity' : 'Mức độ'}</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid={`select-diagnosis-severity-${index}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="LOW">
+                                    <span className="text-blue-600">{language === 'en' ? 'Low' : 'Thấp'}</span>
+                                  </SelectItem>
+                                  <SelectItem value="MEDIUM">
+                                    <span className="text-yellow-600">{language === 'en' ? 'Medium' : 'Trung bình'}</span>
+                                  </SelectItem>
+                                  <SelectItem value="HIGH">
+                                    <span className="text-red-600">{language === 'en' ? 'High' : 'Cao'}</span>
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`diagnoses.${index}.notes`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder={language === 'en' ? 'Additional notes' : 'Ghi chú thêm'} />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                        <div className="flex items-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeDiagnosis(index)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
             {/* Growth Metrics */}
             <Card>
               <CardHeader>
@@ -217,7 +438,7 @@ export default function DailyReportPage() {
                   name="sizeG"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.size')}</FormLabel>
+                      <FormLabel>{t('metrics.size')} (g)</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -238,7 +459,7 @@ export default function DailyReportPage() {
                   name="adgGPerDay"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.adg')}</FormLabel>
+                      <FormLabel>{t('metrics.adg')} (g/day)</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -264,10 +485,35 @@ export default function DailyReportPage() {
               <CardContent className="grid sm:grid-cols-3 gap-4">
                 <FormField
                   control={form.control}
+                  name="feedTypeKey"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Feed Type' : 'Loại thức ăn'}</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-feed-type">
+                            <SelectValue placeholder={language === 'en' ? 'Select feed type' : 'Chọn loại thức ăn'} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {feedTypes.map((type) => (
+                            <SelectItem key={type.key} value={type.key}>
+                              {language === 'en' ? type.nameEn : type.nameVi} ({type.protein}% protein)
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="foodAmount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.feed')}</FormLabel>
+                      <FormLabel>{t('metrics.feed')} (kg)</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -296,27 +542,6 @@ export default function DailyReportPage() {
                           {...field}
                           onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
                           data-testid="input-num-feeds"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="mortalityKg"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('metrics.mortality')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-mortality"
                         />
                       </FormControl>
                       <FormMessage />
@@ -446,7 +671,7 @@ export default function DailyReportPage() {
 
             {/* Treatments */}
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <div>
                   <CardTitle>{t('report.treatments')}</CardTitle>
                   <CardDescription>
@@ -472,7 +697,7 @@ export default function DailyReportPage() {
                 ) : (
                   <div className="space-y-4">
                     {treatmentFields.map((field, index) => (
-                      <div key={field.id} className="grid sm:grid-cols-4 gap-4 p-4 border rounded-lg">
+                      <div key={field.id} className="grid sm:grid-cols-5 gap-4 p-4 border rounded-lg">
                         <FormField
                           control={form.control}
                           name={`treatments.${index}.typeKey`}
@@ -506,7 +731,6 @@ export default function DailyReportPage() {
                                 <Input
                                   type="number"
                                   step="0.1"
-                                  min="0"
                                   {...field}
                                   onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                                 />
@@ -536,6 +760,18 @@ export default function DailyReportPage() {
                             </FormItem>
                           )}
                         />
+                        <FormField
+                          control={form.control}
+                          name={`treatments.${index}.notes`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormControl>
+                                <Input {...field} />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
                         <div className="flex items-end">
                           <Button
                             type="button"
@@ -556,18 +792,18 @@ export default function DailyReportPage() {
 
             {/* Supplements */}
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <div>
                   <CardTitle>{t('report.supplements')}</CardTitle>
                   <CardDescription>
-                    {language === 'en' ? 'Add any supplements given' : 'Thêm các chất bổ sung đã cho'}
+                    {language === 'en' ? 'Add any supplements applied' : 'Thêm các chất bổ sung đã sử dụng'}
                   </CardDescription>
                 </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => appendSupplement({ typeKey: '', dosage: 0, unit: 'kg', notes: '' })}
+                  onClick={() => appendSupplement({ typeKey: '', dosage: 0, unit: 'ml', notes: '' })}
                   data-testid="button-add-supplement"
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -577,12 +813,12 @@ export default function DailyReportPage() {
               <CardContent>
                 {supplementFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    {language === 'en' ? 'No supplements added' : 'Chưa có bổ sung'}
+                    {language === 'en' ? 'No supplements added' : 'Chưa có chất bổ sung'}
                   </p>
                 ) : (
                   <div className="space-y-4">
                     {supplementFields.map((field, index) => (
-                      <div key={field.id} className="grid sm:grid-cols-4 gap-4 p-4 border rounded-lg">
+                      <div key={field.id} className="grid sm:grid-cols-5 gap-4 p-4 border rounded-lg">
                         <FormField
                           control={form.control}
                           name={`supplements.${index}.typeKey`}
@@ -616,7 +852,6 @@ export default function DailyReportPage() {
                                 <Input
                                   type="number"
                                   step="0.1"
-                                  min="0"
                                   {...field}
                                   onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                                 />
@@ -637,12 +872,24 @@ export default function DailyReportPage() {
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
+                                  <SelectItem value="ml">ml</SelectItem>
                                   <SelectItem value="g">g</SelectItem>
                                   <SelectItem value="kg">kg</SelectItem>
-                                  <SelectItem value="ml">ml</SelectItem>
                                   <SelectItem value="L">L</SelectItem>
                                 </SelectContent>
                               </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`supplements.${index}.notes`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormControl>
+                                <Input {...field} />
+                              </FormControl>
                             </FormItem>
                           )}
                         />
@@ -667,7 +914,7 @@ export default function DailyReportPage() {
             {/* Observations */}
             <Card>
               <CardHeader>
-                <CardTitle>{language === 'en' ? 'Observations' : 'Quan sát'}</CardTitle>
+                <CardTitle>{language === 'en' ? 'Additional Observations' : 'Ghi chú thêm'}</CardTitle>
               </CardHeader>
               <CardContent>
                 <FormField
@@ -677,9 +924,9 @@ export default function DailyReportPage() {
                     <FormItem>
                       <FormControl>
                         <Textarea
+                          placeholder={language === 'en' ? 'Any additional notes or observations...' : 'Ghi chú hoặc quan sát thêm...'}
+                          className="min-h-24"
                           {...field}
-                          placeholder={language === 'en' ? 'Add any observations or notes...' : 'Thêm quan sát hoặc ghi chú...'}
-                          rows={4}
                           data-testid="input-observations"
                         />
                       </FormControl>
@@ -691,20 +938,17 @@ export default function DailyReportPage() {
             </Card>
 
             {/* Submit */}
-            <div className="flex justify-end gap-4">
-              <Button type="button" variant="outline" onClick={() => form.reset()}>
-                {t('common.cancel')}
-              </Button>
+            <div className="flex justify-end">
               <Button
                 type="submit"
-                className="gradient-bg border-0"
                 disabled={isLoading}
+                className="gradient-bg border-0 min-w-32"
                 data-testid="button-submit-report"
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {t('common.loading')}
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    {language === 'en' ? 'Submitting...' : 'Đang gửi...'}
                   </>
                 ) : (
                   t('report.submit')
