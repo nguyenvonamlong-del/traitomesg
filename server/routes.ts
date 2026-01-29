@@ -1,16 +1,430 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { loginSchema, dailyReportSchema, pondTransferSchema, alertRuleSchema } from "@shared/schema";
+import { z } from "zod";
+
+// Bulk report schema
+const bulkReportSchema = z.object({
+  date: z.string().min(1, "Date is required"),
+  reports: z.array(z.object({
+    pondId: z.string(),
+    doc: z.number(),
+    sizeG: z.number(),
+    adgGPerDay: z.number(),
+    foodAmount: z.number(),
+    numberOfFeed: z.number(),
+    dissolvedOxygen: z.number(),
+    temperature: z.number(),
+    pH: z.number(),
+    mortalityKg: z.number(),
+  })),
+  submittedBy: z.string().optional(),
+  idempotencyKey: z.string().optional(),
+});
+
+// Pond update schema
+const pondUpdateSchema = z.object({
+  status: z.enum(['GOOD', 'WARNING', 'BAD']).optional(),
+  currentShrimpTypeKey: z.string().optional(),
+  shrimpType: z.string().optional(),
+  sizeM2: z.number().positive().optional(),
+  depthM: z.number().positive().optional(),
+}).strict();
+
+// Alert status update schema
+const alertStatusUpdateSchema = z.object({
+  status: z.enum(['OPEN', 'INVESTIGATING', 'IN_PROGRESS', 'RESOLVED']),
+  resolvedAt: z.string().optional(),
+  assignedTo: z.string().optional(),
+});
+
+// Alert rule update schema
+const alertRuleUpdateSchema = z.object({
+  field: z.string().optional(),
+  ruleType: z.enum(['MIN', 'MAX', 'RANGE']).optional(),
+  minValue: z.number().optional(),
+  maxValue: z.number().optional(),
+  severity: z.enum(['CRITICAL', 'WARNING']).optional(),
+  isActive: z.boolean().optional(),
+  actionPolicy: z.string().optional(),
+});
+
+// Simple session store (in-memory for demo)
+const sessions = new Map<string, { userId: string; username: string; role: string }>();
+
+// Endpoints that don't require authentication (paths after /api prefix)
+const publicEndpoints = ['/auth/login', '/auth/logout'];
+
+// Auth middleware for protected routes
+const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
+  // Skip auth for public endpoints
+  if (publicEndpoints.includes(req.path)) {
+    return next();
+  }
+  
+  const sessionId = req.headers['x-session-id'] as string;
+  
+  // For GET requests, allow unauthenticated access (read-only operations)
+  if (req.method === 'GET') {
+    if (sessionId) {
+      const session = sessions.get(sessionId);
+      (req as any).user = session || null;
+    } else {
+      (req as any).user = null;
+    }
+    return next();
+  }
+  
+  // For write operations (POST, PATCH, DELETE), require authentication
+  if (!sessionId) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+  
+  const session = sessions.get(sessionId);
+  if (!session) {
+    return res.status(401).json({ error: "Invalid session" });
+  }
+  
+  (req as any).user = session;
+  next();
+};
+
+// Role check helper
+const requireRole = (roles: string[]) => (req: Request, res: Response, next: NextFunction) => {
+  const user = (req as any).user;
+  if (!user) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+  if (!roles.includes(user.role)) {
+    return res.status(403).json({ error: "Insufficient permissions" });
+  }
+  next();
+};
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
-
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Apply auth middleware to all /api routes
+  app.use('/api', authMiddleware);
+  
+  // Auth routes
+  app.post("/api/auth/login", async (req, res) => {
+    const result = loginSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const { username, password } = result.data;
+    const user = await storage.getUserByUsername(username);
+    
+    if (!user || user.password !== password) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+    
+    // Create session
+    const sessionId = `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    sessions.set(sessionId, { userId: user.id, username: user.username, role: user.role });
+    
+    // Don't send password in response
+    const { password: _, ...userWithoutPassword } = user;
+    return res.json({ user: userWithoutPassword, sessionId });
+  });
+  
+  app.post("/api/auth/logout", (req, res) => {
+    const sessionId = req.headers['x-session-id'] as string;
+    if (sessionId) {
+      sessions.delete(sessionId);
+    }
+    return res.json({ success: true });
+  });
+  
+  // Pond routes
+  app.get("/api/ponds", async (req, res) => {
+    const ponds = await storage.getPonds();
+    return res.json(ponds);
+  });
+  
+  app.get("/api/ponds/:pondId", async (req, res) => {
+    const pond = await storage.getPond(req.params.pondId);
+    if (!pond) {
+      return res.status(404).json({ error: "Pond not found" });
+    }
+    return res.json(pond);
+  });
+  
+  app.patch("/api/ponds/:pondId", async (req, res) => {
+    const result = pondUpdateSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const updated = await storage.updatePond(req.params.pondId, result.data);
+    if (!updated) {
+      return res.status(404).json({ error: "Pond not found" });
+    }
+    return res.json(updated);
+  });
+  
+  // Sensor routes
+  app.get("/api/sensors", async (req, res) => {
+    const readings = await storage.getSensorReadings();
+    return res.json(readings);
+  });
+  
+  app.get("/api/sensors/:pondId", async (req, res) => {
+    const reading = await storage.getSensorReading(req.params.pondId);
+    if (!reading) {
+      return res.status(404).json({ error: "Sensor reading not found" });
+    }
+    return res.json(reading);
+  });
+  
+  // Daily Report routes
+  app.get("/api/reports", async (req, res) => {
+    const pondId = req.query.pondId as string | undefined;
+    
+    if (pondId) {
+      const reports = await storage.getDailyReportsByPond(pondId);
+      return res.json(reports);
+    }
+    
+    const reports = await storage.getDailyReports();
+    return res.json(reports);
+  });
+  
+  app.post("/api/reports", async (req, res) => {
+    const result = dailyReportSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const reportData = result.data;
+    const user = (req as any).user;
+    
+    const report = await storage.createDailyReport({
+      ...reportData,
+      salinity: reportData.salinity,
+      turbidity: reportData.turbidity,
+      observations: reportData.observations,
+      treatments: [],
+      supplements: [],
+      submittedBy: user?.username || 'system',
+      submittedAt: new Date().toISOString(),
+    });
+    
+    // Create audit log
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: user?.userId || 'system',
+      username: user?.username || 'system',
+      action: 'CREATE',
+      entityType: 'DailyReport',
+      entityId: report.id,
+      changes: { report: { old: null, new: report } },
+    });
+    
+    return res.status(201).json(report);
+  });
+  
+  app.post("/api/reports/bulk", async (req, res) => {
+    const result = bulkReportSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const { date, reports, submittedBy, idempotencyKey } = result.data;
+    const user = (req as any).user;
+    const createdReports = [];
+    
+    for (const reportData of reports) {
+      const report = await storage.createDailyReport({
+        ...reportData,
+        date,
+        treatments: [],
+        supplements: [],
+        submittedBy: user?.username || submittedBy || 'system',
+        submittedAt: new Date().toISOString(),
+      });
+      createdReports.push(report);
+    }
+    
+    // Create audit log for bulk operation
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: user?.userId || 'system',
+      username: user?.username || submittedBy || 'system',
+      action: 'CREATE',
+      entityType: 'BulkReport',
+      entityId: idempotencyKey || `bulk-${Date.now()}`,
+      changes: { count: { old: null, new: createdReports.length } },
+    });
+    
+    return res.status(201).json(createdReports);
+  });
+  
+  // Pond Transfer routes
+  app.get("/api/transfers", async (req, res) => {
+    const transfers = await storage.getPondTransfers();
+    return res.json(transfers);
+  });
+  
+  app.post("/api/transfers", async (req, res) => {
+    const result = pondTransferSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const { sourcePondId, destinationPondId, biomassKg, mortalityKg, notes } = result.data;
+    
+    if (sourcePondId === destinationPondId) {
+      return res.status(400).json({ error: "Source and destination must be different" });
+    }
+    
+    const user = (req as any).user;
+    
+    const transfer = await storage.createPondTransfer({
+      sourcePondId,
+      destinationPondId,
+      biomassKg,
+      mortalityKg: mortalityKg || 0,
+      notes: notes || '',
+      transferredBy: user?.username || 'system',
+      transferredAt: new Date().toISOString(),
+    });
+    
+    // Create audit log
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: user?.userId || 'system',
+      username: user?.username || 'system',
+      action: 'CREATE',
+      entityType: 'PondTransfer',
+      entityId: transfer.id,
+      changes: {
+        sourcePondId: { old: null, new: sourcePondId },
+        destinationPondId: { old: null, new: destinationPondId },
+        biomassKg: { old: null, new: biomassKg },
+      },
+    });
+    
+    return res.status(201).json(transfer);
+  });
+  
+  // Alert routes
+  app.get("/api/alerts", async (req, res) => {
+    const alerts = await storage.getAlerts();
+    return res.json(alerts);
+  });
+  
+  app.patch("/api/alerts/:alertId", async (req, res) => {
+    const result = alertStatusUpdateSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const { status, resolvedAt } = result.data;
+    const updated = await storage.updateAlertStatus(req.params.alertId, status, resolvedAt);
+    if (!updated) {
+      return res.status(404).json({ error: "Alert not found" });
+    }
+    return res.json(updated);
+  });
+  
+  // Alert Rule routes
+  app.get("/api/alert-rules", async (req, res) => {
+    const rules = await storage.getAlertRules();
+    return res.json(rules);
+  });
+  
+  app.post("/api/alert-rules", async (req, res) => {
+    const result = alertRuleSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const rule = await storage.createAlertRule({
+      ...result.data,
+      isActive: true,
+    });
+    
+    return res.status(201).json(rule);
+  });
+  
+  app.patch("/api/alert-rules/:ruleId", async (req, res) => {
+    const result = alertRuleUpdateSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const updated = await storage.updateAlertRule(req.params.ruleId, result.data);
+    if (!updated) {
+      return res.status(404).json({ error: "Alert rule not found" });
+    }
+    return res.json(updated);
+  });
+  
+  app.delete("/api/alert-rules/:ruleId", async (req, res) => {
+    const deleted = await storage.deleteAlertRule(req.params.ruleId);
+    if (!deleted) {
+      return res.status(404).json({ error: "Alert rule not found" });
+    }
+    return res.json({ success: true });
+  });
+  
+  // Diagnosis routes
+  app.get("/api/diagnoses", async (req, res) => {
+    const pondId = req.query.pondId as string | undefined;
+    
+    if (pondId) {
+      const diagnoses = await storage.getDiagnosesByPond(pondId);
+      return res.json(diagnoses);
+    }
+    
+    const diagnoses = await storage.getDiagnoses();
+    return res.json(diagnoses);
+  });
+  
+  // Catalog routes
+  app.get("/api/catalogs/shrimp-types", async (req, res) => {
+    const types = await storage.getShrimpTypes();
+    return res.json(types);
+  });
+  
+  app.get("/api/catalogs/feed-types", async (req, res) => {
+    const types = await storage.getFeedTypes();
+    return res.json(types);
+  });
+  
+  app.get("/api/catalogs/treatment-types", async (req, res) => {
+    const types = await storage.getTreatmentTypes();
+    return res.json(types);
+  });
+  
+  app.get("/api/catalogs/supplement-types", async (req, res) => {
+    const types = await storage.getSupplementTypes();
+    return res.json(types);
+  });
+  
+  app.get("/api/catalogs/diagnosis-types", async (req, res) => {
+    const types = await storage.getDiagnosisTypes();
+    return res.json(types);
+  });
+  
+  // Audit Log routes
+  app.get("/api/audit-logs", async (req, res) => {
+    const logs = await storage.getAuditLogs();
+    return res.json(logs);
+  });
 
   return httpServer;
 }

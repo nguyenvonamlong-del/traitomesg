@@ -1,0 +1,88 @@
+# Shrimp Farm Operations Management System
+
+## Overview
+
+A full-stack web application for managing shrimp farming operations across 36+ ponds. The system provides real-time monitoring, daily reporting, alerts, and bilingual support (English/Vietnamese). It features role-based access control with three user levels (Admin, Manager, Employee), pond status tracking, sensor data visualization, and an AI-assisted farm chatbot.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **Styling**: Tailwind CSS v4 with CSS variables for theming (light/dark mode support)
+- **UI Components**: shadcn/ui component library built on Radix UI primitives
+- **State Management**: React Context API for global state (Auth, Language, Theme, AppData)
+- **Data Fetching**: TanStack React Query for server state management
+- **Charts**: Recharts library for data visualization
+- **Forms**: React Hook Form with Zod validation
+
+### Backend Architecture
+- **Framework**: Express.js 5 with TypeScript
+- **API Style**: RESTful JSON API
+- **Development Server**: Vite dev server with HMR, proxied through Express
+- **Production Build**: esbuild bundles server, Vite bundles client
+
+### Data Storage
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Schema Location**: `shared/schema.ts` contains all type definitions
+- **Migrations**: Drizzle Kit manages database migrations in `./migrations`
+- **Current State**: In-memory storage implementation in `server/storage.ts` with interface ready for database migration
+
+### Authentication & Authorization
+- **Auth Method**: Username/password with mock users (no persistent sessions yet)
+- **Roles**: ADMIN (full access), MANAGER (management features), EMPLOYEE (limited to assigned ponds)
+- **Permission System**: Role-based permissions checked via `hasPermission()` and `canAccessPond()` helpers
+
+### Project Structure
+```
+├── client/src/           # React frontend
+│   ├── components/       # UI components (shadcn/ui + custom)
+│   ├── contexts/         # React Context providers
+│   ├── pages/            # Route page components
+│   ├── hooks/            # Custom React hooks
+│   └── lib/              # Utilities and query client
+├── server/               # Express backend
+│   ├── index.ts          # Server entry point
+│   ├── routes.ts         # API route definitions
+│   ├── storage.ts        # Data storage interface
+│   └── vite.ts           # Vite dev server setup
+├── shared/               # Shared types and schemas
+│   └── schema.ts         # Zod schemas and TypeScript types
+└── migrations/           # Database migrations
+```
+
+### Key Design Decisions
+1. **Monorepo Structure**: Client and server share types via `shared/` directory, ensuring type safety across the stack
+2. **In-Memory Storage First**: Storage interface (`IStorage`) allows swapping implementations - currently mock data, ready for PostgreSQL
+3. **Bilingual Support**: All UI text uses translation keys via `useLanguage()` context, supporting English and Vietnamese
+4. **Component Library**: Uses shadcn/ui for consistent, accessible, and customizable UI components
+
+## External Dependencies
+
+### Database
+- **PostgreSQL**: Required for production (DATABASE_URL environment variable)
+- **Drizzle ORM**: Database toolkit with type-safe queries
+- **connect-pg-simple**: PostgreSQL session store (prepared for session management)
+
+### Frontend Libraries
+- **@radix-ui/***: Accessible UI primitives (dialog, dropdown, tabs, etc.)
+- **@tanstack/react-query**: Server state management and caching
+- **recharts**: Chart components for data visualization
+- **lucide-react**: Icon library
+- **date-fns**: Date formatting utilities
+- **embla-carousel-react**: Carousel component
+- **vaul**: Drawer component
+- **cmdk**: Command menu component
+
+### Build Tools
+- **Vite**: Frontend build tool with React plugin
+- **esbuild**: Server bundler for production
+- **TypeScript**: Type checking across the stack
+- **Tailwind CSS**: Utility-first CSS framework
+
+### Development Tools
+- **@replit/vite-plugin-***: Replit-specific development enhancements (error overlay, cartographer, dev banner)

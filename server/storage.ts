@@ -1,37 +1,507 @@
-import { type User, type InsertUser } from "@shared/schema";
 import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import type {
+  User,
+  InsertUser,
+  Pond,
+  SensorReading,
+  DailyReportData,
+  PondTransfer,
+  Alert,
+  AlertRule,
+  Diagnosis,
+  ShrimpType,
+  FeedType,
+  TreatmentType,
+  SupplementType,
+  DiagnosisType,
+  AuditLog,
+  PondStatus,
+  AlertSeverity,
+} from "@shared/schema";
 
 export interface IStorage {
+  // User operations
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  // Pond operations
+  getPonds(): Promise<Pond[]>;
+  getPond(pondId: string): Promise<Pond | undefined>;
+  updatePond(pondId: string, updates: Partial<Pond>): Promise<Pond | undefined>;
+  
+  // Sensor operations
+  getSensorReadings(): Promise<SensorReading[]>;
+  getSensorReading(pondId: string): Promise<SensorReading | undefined>;
+  
+  // Daily Report operations
+  getDailyReports(): Promise<DailyReportData[]>;
+  getDailyReportsByPond(pondId: string): Promise<DailyReportData[]>;
+  createDailyReport(report: Omit<DailyReportData, 'id'>): Promise<DailyReportData>;
+  
+  // Pond Transfer operations
+  getPondTransfers(): Promise<PondTransfer[]>;
+  createPondTransfer(transfer: Omit<PondTransfer, 'id'>): Promise<PondTransfer>;
+  
+  // Alert operations
+  getAlerts(): Promise<Alert[]>;
+  updateAlertStatus(alertId: string, status: string, resolvedAt?: string): Promise<Alert | undefined>;
+  
+  // Alert Rule operations
+  getAlertRules(): Promise<AlertRule[]>;
+  createAlertRule(rule: Omit<AlertRule, 'id'>): Promise<AlertRule>;
+  updateAlertRule(ruleId: string, updates: Partial<AlertRule>): Promise<AlertRule | undefined>;
+  deleteAlertRule(ruleId: string): Promise<boolean>;
+  
+  // Diagnosis operations
+  getDiagnoses(): Promise<Diagnosis[]>;
+  getDiagnosesByPond(pondId: string): Promise<Diagnosis[]>;
+  
+  // Catalog operations
+  getShrimpTypes(): Promise<ShrimpType[]>;
+  getFeedTypes(): Promise<FeedType[]>;
+  getTreatmentTypes(): Promise<TreatmentType[]>;
+  getSupplementTypes(): Promise<SupplementType[]>;
+  getDiagnosisTypes(): Promise<DiagnosisType[]>;
+  
+  // Audit Log operations
+  getAuditLogs(): Promise<AuditLog[]>;
+  createAuditLog(log: Omit<AuditLog, 'id'>): Promise<AuditLog>;
 }
+
+// Generate mock ponds
+function generatePonds(): Pond[] {
+  const zones = ['A', 'B', 'C'];
+  const shrimpTypes: Array<{ key: string; name: string }> = [
+    { key: 'vannamei', name: 'Vannamei' },
+    { key: 'black_tiger', name: 'Black Tiger' },
+    { key: 'monodon', name: 'Monodon' },
+  ];
+  
+  const ponds: Pond[] = [];
+  
+  zones.forEach((zone) => {
+    for (let i = 1; i <= 12; i++) {
+      const shrimpType = shrimpTypes[Math.floor(Math.random() * shrimpTypes.length)];
+      const statusWeights = [0.6, 0.3, 0.1];
+      const rand = Math.random();
+      let status: PondStatus = 'GOOD';
+      if (rand > statusWeights[0] + statusWeights[1]) {
+        status = 'BAD';
+      } else if (rand > statusWeights[0]) {
+        status = 'WARNING';
+      }
+      
+      ponds.push({
+        pondId: `${zone}${i}`,
+        groupZone: zone,
+        currentShrimpTypeKey: shrimpType.key,
+        shrimpType: shrimpType.name,
+        status,
+        sizeM2: 500 + Math.floor(Math.random() * 500),
+        depthM: 1.2 + Math.random() * 0.6,
+      });
+    }
+  });
+  
+  return ponds;
+}
+
+// Generate mock sensor readings
+function generateSensorReadings(ponds: Pond[]): SensorReading[] {
+  return ponds.map((pond) => ({
+    id: `sensor-${pond.pondId}`,
+    pondId: pond.pondId,
+    temperature: 27 + Math.random() * 3,
+    dissolvedOxygen: 5 + Math.random() * 3,
+    pH: 7.5 + Math.random() * 1,
+    timestamp: new Date().toISOString(),
+  }));
+}
+
+// Generate mock daily reports
+function generateDailyReports(): DailyReportData[] {
+  const reports: DailyReportData[] = [];
+  const pondIds = ['A1', 'A2', 'A3', 'B1', 'B2'];
+  
+  pondIds.forEach((pondId) => {
+    for (let doc = 30; doc <= 60; doc++) {
+      const date = new Date();
+      date.setDate(date.getDate() - (60 - doc));
+      
+      reports.push({
+        id: `report-${pondId}-${doc}`,
+        pondId,
+        date: date.toISOString().split('T')[0],
+        doc,
+        sizeG: 5 + doc * 0.3 + Math.random() * 2,
+        adgGPerDay: 0.25 + Math.random() * 0.1,
+        foodAmount: 50 + doc * 2 + Math.random() * 20,
+        numberOfFeed: 4 + Math.floor(Math.random() * 2),
+        mortalityKg: Math.random() > 0.7 ? Math.random() * 0.8 : 0,
+        dissolvedOxygen: 5 + Math.random() * 3,
+        temperature: 27 + Math.random() * 3,
+        pH: 7.5 + Math.random() * 1,
+        treatments: [],
+        supplements: [],
+        submittedBy: 'system',
+        submittedAt: date.toISOString(),
+      });
+    }
+  });
+  
+  return reports;
+}
+
+// Generate mock alerts
+function generateAlerts(ponds: Pond[]): Alert[] {
+  const badPonds = ponds.filter((p) => p.status === 'BAD');
+  const warningPonds = ponds.filter((p) => p.status === 'WARNING');
+  
+  const alerts: Alert[] = [];
+  
+  badPonds.forEach((pond, index) => {
+    alerts.push({
+      id: `alert-${index}`,
+      type: 'Water Quality',
+      severity: 'CRITICAL',
+      pondId: pond.pondId,
+      message: `Critical water quality issue detected in ${pond.pondId}`,
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+    });
+  });
+  
+  warningPonds.slice(0, 3).forEach((pond, index) => {
+    alerts.push({
+      id: `alert-warning-${index}`,
+      type: 'Temperature',
+      severity: 'WARNING',
+      pondId: pond.pondId,
+      message: `Temperature fluctuation in ${pond.pondId}`,
+      status: 'INVESTIGATING',
+      assignedTo: 'manager',
+      createdAt: new Date(Date.now() - 3600000).toISOString(),
+    });
+  });
+  
+  return alerts;
+}
+
+// Generate mock diagnoses
+function generateDiagnoses(): Diagnosis[] {
+  return [
+    {
+      id: 'diag-1',
+      pondId: 'A1',
+      doc: 45,
+      typeKey: 'vibrio',
+      typeName: 'Vibrio Infection',
+      severity: 'HIGH',
+      description: 'Signs of Vibrio infection detected',
+      descriptionVi: 'Phát hiện dấu hiệu nhiễm Vibrio',
+      diagnosedAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+    },
+    {
+      id: 'diag-2',
+      pondId: 'A2',
+      doc: 50,
+      typeKey: 'white_spot',
+      typeName: 'White Spot Disease',
+      severity: 'MEDIUM',
+      description: 'Early signs of white spot disease',
+      descriptionVi: 'Dấu hiệu sớm của bệnh đốm trắng',
+      diagnosedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+    },
+    {
+      id: 'diag-3',
+      pondId: 'B1',
+      doc: 38,
+      typeKey: 'ems',
+      typeName: 'Early Mortality Syndrome',
+      severity: 'LOW',
+      description: 'Monitoring for potential EMS',
+      descriptionVi: 'Theo dõi nguy cơ EMS',
+      diagnosedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+    },
+  ];
+}
+
+// Catalog data
+const shrimpTypesCatalog: ShrimpType[] = [
+  { key: 'vannamei', nameEn: 'Vannamei', nameVi: 'Tôm thẻ chân trắng', description: 'Pacific white shrimp' },
+  { key: 'black_tiger', nameEn: 'Black Tiger', nameVi: 'Tôm sú', description: 'Giant tiger prawn' },
+  { key: 'monodon', nameEn: 'Monodon', nameVi: 'Tôm Monodon', description: 'Monodon shrimp variety' },
+];
+
+const feedTypesCatalog: FeedType[] = [
+  { key: 'starter', nameEn: 'Starter Feed', nameVi: 'Thức ăn khởi đầu', protein: 40, description: 'For early stage shrimp' },
+  { key: 'grower', nameEn: 'Grower Feed', nameVi: 'Thức ăn tăng trưởng', protein: 35, description: 'For growing shrimp' },
+  { key: 'finisher', nameEn: 'Finisher Feed', nameVi: 'Thức ăn hoàn thiện', protein: 32, description: 'For harvest-ready shrimp' },
+];
+
+const treatmentTypesCatalog: TreatmentType[] = [
+  { key: 'antibiotic_a', nameEn: 'Antibiotic A', nameVi: 'Kháng sinh A', category: 'Antibiotic', description: 'General antibiotic treatment' },
+  { key: 'probiotic_b', nameEn: 'Probiotic B', nameVi: 'Lợi khuẩn B', category: 'Probiotic', description: 'Beneficial bacteria supplement' },
+  { key: 'vitamin_c', nameEn: 'Vitamin C Boost', nameVi: 'Bổ sung Vitamin C', category: 'Vitamin', description: 'Immune system support' },
+];
+
+const supplementTypesCatalog: SupplementType[] = [
+  { key: 'mineral_mix', nameEn: 'Mineral Mix', nameVi: 'Hỗn hợp khoáng', category: 'Mineral', description: 'Essential minerals' },
+  { key: 'calcium', nameEn: 'Calcium Supplement', nameVi: 'Bổ sung canxi', category: 'Mineral', description: 'For shell development' },
+  { key: 'oxygen_booster', nameEn: 'Oxygen Booster', nameVi: 'Tăng oxy', category: 'Water Quality', description: 'Increases dissolved oxygen' },
+];
+
+const diagnosisTypesCatalog: DiagnosisType[] = [
+  { key: 'vibrio', nameEn: 'Vibrio Infection', nameVi: 'Nhiễm Vibrio', symptoms: 'Lethargy, reduced feeding', description: 'Bacterial infection' },
+  { key: 'white_spot', nameEn: 'White Spot Disease', nameVi: 'Bệnh đốm trắng', symptoms: 'White spots on shell', description: 'Viral infection' },
+  { key: 'ems', nameEn: 'Early Mortality Syndrome', nameVi: 'Hội chứng chết sớm', symptoms: 'High mortality in early stage', description: 'Acute hepatopancreatic necrosis' },
+];
+
+const defaultAlertRules: AlertRule[] = [
+  { id: 'rule-1', field: 'temperature', ruleType: 'RANGE', minValue: 26, maxValue: 32, severity: 'WARNING', isActive: true, actionPolicy: 'Alert manager' },
+  { id: 'rule-2', field: 'dissolvedOxygen', ruleType: 'MIN', minValue: 4, severity: 'CRITICAL', isActive: true, actionPolicy: 'Alert all staff' },
+  { id: 'rule-3', field: 'pH', ruleType: 'RANGE', minValue: 7.0, maxValue: 8.5, severity: 'WARNING', isActive: true, actionPolicy: 'Alert manager' },
+  { id: 'rule-4', field: 'mortality', ruleType: 'MAX', maxValue: 1.0, severity: 'CRITICAL', isActive: true, actionPolicy: 'Immediate inspection' },
+];
+
+// Mock users
+const mockUsers: User[] = [
+  {
+    id: '1',
+    username: 'admin',
+    password: 'admin123',
+    role: 'ADMIN',
+    displayName: 'Admin User',
+    mfaEnabled: false,
+  },
+  {
+    id: '2',
+    username: 'manager',
+    password: 'manager123',
+    role: 'MANAGER',
+    displayName: 'Farm Manager',
+    mfaEnabled: false,
+  },
+  {
+    id: '3',
+    username: 'employee',
+    password: 'employee123',
+    role: 'EMPLOYEE',
+    displayName: 'Farm Employee',
+    assignedPonds: ['B1', 'B2', 'C3'],
+    mfaEnabled: false,
+  },
+];
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
-
+  private ponds: Map<string, Pond>;
+  private sensorReadings: Map<string, SensorReading>;
+  private dailyReports: Map<string, DailyReportData>;
+  private pondTransfers: Map<string, PondTransfer>;
+  private alerts: Map<string, Alert>;
+  private alertRules: Map<string, AlertRule>;
+  private diagnoses: Map<string, Diagnosis>;
+  private auditLogs: Map<string, AuditLog>;
+  
   constructor() {
+    // Initialize users
     this.users = new Map();
+    mockUsers.forEach(user => this.users.set(user.id, user));
+    
+    // Initialize ponds
+    this.ponds = new Map();
+    const ponds = generatePonds();
+    ponds.forEach(pond => this.ponds.set(pond.pondId, pond));
+    
+    // Initialize sensor readings
+    this.sensorReadings = new Map();
+    const readings = generateSensorReadings(ponds);
+    readings.forEach(reading => this.sensorReadings.set(reading.pondId, reading));
+    
+    // Initialize daily reports
+    this.dailyReports = new Map();
+    const reports = generateDailyReports();
+    reports.forEach(report => this.dailyReports.set(report.id, report));
+    
+    // Initialize transfers
+    this.pondTransfers = new Map();
+    
+    // Initialize alerts
+    this.alerts = new Map();
+    const alerts = generateAlerts(ponds);
+    alerts.forEach(alert => this.alerts.set(alert.id, alert));
+    
+    // Initialize alert rules
+    this.alertRules = new Map();
+    defaultAlertRules.forEach(rule => this.alertRules.set(rule.id, rule));
+    
+    // Initialize diagnoses
+    this.diagnoses = new Map();
+    const diagnoses = generateDiagnoses();
+    diagnoses.forEach(diag => this.diagnoses.set(diag.id, diag));
+    
+    // Initialize audit logs
+    this.auditLogs = new Map();
   }
-
+  
+  // User operations
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
   }
-
+  
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    return Array.from(this.users.values()).find(user => user.username === username);
   }
-
+  
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
+    const user: User = {
+      id,
+      username: insertUser.username,
+      password: insertUser.password,
+      role: 'EMPLOYEE',
+      displayName: insertUser.username,
+      mfaEnabled: false,
+    };
     this.users.set(id, user);
     return user;
+  }
+  
+  // Pond operations
+  async getPonds(): Promise<Pond[]> {
+    return Array.from(this.ponds.values());
+  }
+  
+  async getPond(pondId: string): Promise<Pond | undefined> {
+    return this.ponds.get(pondId);
+  }
+  
+  async updatePond(pondId: string, updates: Partial<Pond>): Promise<Pond | undefined> {
+    const pond = this.ponds.get(pondId);
+    if (!pond) return undefined;
+    const updated = { ...pond, ...updates };
+    this.ponds.set(pondId, updated);
+    return updated;
+  }
+  
+  // Sensor operations
+  async getSensorReadings(): Promise<SensorReading[]> {
+    return Array.from(this.sensorReadings.values());
+  }
+  
+  async getSensorReading(pondId: string): Promise<SensorReading | undefined> {
+    return this.sensorReadings.get(pondId);
+  }
+  
+  // Daily Report operations
+  async getDailyReports(): Promise<DailyReportData[]> {
+    return Array.from(this.dailyReports.values());
+  }
+  
+  async getDailyReportsByPond(pondId: string): Promise<DailyReportData[]> {
+    return Array.from(this.dailyReports.values()).filter(r => r.pondId === pondId);
+  }
+  
+  async createDailyReport(report: Omit<DailyReportData, 'id'>): Promise<DailyReportData> {
+    const id = `report-${randomUUID()}`;
+    const newReport = { ...report, id };
+    this.dailyReports.set(id, newReport);
+    return newReport;
+  }
+  
+  // Pond Transfer operations
+  async getPondTransfers(): Promise<PondTransfer[]> {
+    return Array.from(this.pondTransfers.values());
+  }
+  
+  async createPondTransfer(transfer: Omit<PondTransfer, 'id'>): Promise<PondTransfer> {
+    const id = `transfer-${randomUUID()}`;
+    const newTransfer = { ...transfer, id };
+    this.pondTransfers.set(id, newTransfer);
+    return newTransfer;
+  }
+  
+  // Alert operations
+  async getAlerts(): Promise<Alert[]> {
+    return Array.from(this.alerts.values());
+  }
+  
+  async updateAlertStatus(alertId: string, status: string, resolvedAt?: string): Promise<Alert | undefined> {
+    const alert = this.alerts.get(alertId);
+    if (!alert) return undefined;
+    const updated = { ...alert, status: status as Alert['status'], resolvedAt };
+    this.alerts.set(alertId, updated);
+    return updated;
+  }
+  
+  // Alert Rule operations
+  async getAlertRules(): Promise<AlertRule[]> {
+    return Array.from(this.alertRules.values());
+  }
+  
+  async createAlertRule(rule: Omit<AlertRule, 'id'>): Promise<AlertRule> {
+    const id = `rule-${randomUUID()}`;
+    const newRule = { ...rule, id };
+    this.alertRules.set(id, newRule);
+    return newRule;
+  }
+  
+  async updateAlertRule(ruleId: string, updates: Partial<AlertRule>): Promise<AlertRule | undefined> {
+    const rule = this.alertRules.get(ruleId);
+    if (!rule) return undefined;
+    const updated = { ...rule, ...updates };
+    this.alertRules.set(ruleId, updated);
+    return updated;
+  }
+  
+  async deleteAlertRule(ruleId: string): Promise<boolean> {
+    return this.alertRules.delete(ruleId);
+  }
+  
+  // Diagnosis operations
+  async getDiagnoses(): Promise<Diagnosis[]> {
+    return Array.from(this.diagnoses.values());
+  }
+  
+  async getDiagnosesByPond(pondId: string): Promise<Diagnosis[]> {
+    return Array.from(this.diagnoses.values()).filter(d => d.pondId === pondId);
+  }
+  
+  // Catalog operations
+  async getShrimpTypes(): Promise<ShrimpType[]> {
+    return shrimpTypesCatalog;
+  }
+  
+  async getFeedTypes(): Promise<FeedType[]> {
+    return feedTypesCatalog;
+  }
+  
+  async getTreatmentTypes(): Promise<TreatmentType[]> {
+    return treatmentTypesCatalog;
+  }
+  
+  async getSupplementTypes(): Promise<SupplementType[]> {
+    return supplementTypesCatalog;
+  }
+  
+  async getDiagnosisTypes(): Promise<DiagnosisType[]> {
+    return diagnosisTypesCatalog;
+  }
+  
+  // Audit Log operations
+  async getAuditLogs(): Promise<AuditLog[]> {
+    return Array.from(this.auditLogs.values()).sort((a, b) => 
+      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+  }
+  
+  async createAuditLog(log: Omit<AuditLog, 'id'>): Promise<AuditLog> {
+    const id = `audit-${randomUUID()}`;
+    const newLog = { ...log, id };
+    this.auditLogs.set(id, newLog);
+    return newLog;
   }
 }
 

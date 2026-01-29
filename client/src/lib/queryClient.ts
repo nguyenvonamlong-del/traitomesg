@@ -1,5 +1,24 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+// Session ID storage
+let currentSessionId: string | null = null;
+
+export function setSessionId(sessionId: string | null) {
+  currentSessionId = sessionId;
+  if (sessionId) {
+    localStorage.setItem('sessionId', sessionId);
+  } else {
+    localStorage.removeItem('sessionId');
+  }
+}
+
+export function getSessionId(): string | null {
+  if (!currentSessionId) {
+    currentSessionId = localStorage.getItem('sessionId');
+  }
+  return currentSessionId;
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
@@ -12,9 +31,20 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
+  const headers: Record<string, string> = {};
+  
+  if (data) {
+    headers["Content-Type"] = "application/json";
+  }
+  
+  const sessionId = getSessionId();
+  if (sessionId) {
+    headers["x-session-id"] = sessionId;
+  }
+  
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers,
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -29,7 +59,14 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
+    const headers: Record<string, string> = {};
+    const sessionId = getSessionId();
+    if (sessionId) {
+      headers["x-session-id"] = sessionId;
+    }
+    
     const res = await fetch(queryKey.join("/") as string, {
+      headers,
       credentials: "include",
     });
 
