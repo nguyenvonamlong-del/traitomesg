@@ -81,6 +81,20 @@ Preferred communication style: Simple, everyday language.
 - Diagnosis event markers overlaid using ReferenceLine with severity color coding
 - Legend showing selected diagnosis events
 
+### User Management (Settings)
+- Admin-only User Management section in Settings page
+- CRUD operations: Create, Edit, Delete users
+- Password reset functionality for any user
+- API routes with role-based access control (Admin only for mutations)
+- GET /api/users protected to Admin/Manager only
+- All user management actions logged to Audit Logs (CREATE_USER, UPDATE_USER, RESET_PASSWORD, DELETE_USER)
+- Security: Admins cannot delete their own account, passwords redacted in audit logs
+
+### Recent Activities (Dashboard)
+- Shows recent daily report submissions with pond ID, DOC, timestamp
+- Health status comparison (yesterday vs today) with color-coded indicators
+- O(1) optimized lookups using Map-based data structures
+
 ## External Dependencies
 
 ### Database
