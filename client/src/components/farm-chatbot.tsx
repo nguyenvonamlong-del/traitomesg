@@ -189,27 +189,45 @@ export function FarmChatbot() {
         const pond = ponds.find(p => p.pondId === pondId);
         const pondReports = dailyReports.filter(r => r.pondId === pondId);
         
-        if (pond) {
-          const result = calculateBiomass(pond, pondReports);
-          if (result.valid && result.latestReport) {
-            return {
-              content: language === 'en'
-                ? `Biomass Report for Pond ${pondId}:\n\n- Current DOC: ${result.latestReport.doc} days\n- Average Size: ${result.latestReport.sizeG.toFixed(1)}g\n- Net Biomass (est.): ${result.biomass.toFixed(1)} kg\n- Total Feed: ${result.totalFeed.toFixed(1)} kg\n- Total Mortality: ${result.totalMortality.toFixed(2)} kg\n- FCR: ${result.fcr.toFixed(2)}`
-                : `Báo cáo sinh khối Ao ${pondId}:\n\n- DOC hiện tại: ${result.latestReport.doc} ngày\n- Kích cỡ TB: ${result.latestReport.sizeG.toFixed(1)}g\n- Sinh khối ước tính: ${result.biomass.toFixed(1)} kg\n- Tổng thức ăn: ${result.totalFeed.toFixed(1)} kg\n- Tổng hao hụt: ${result.totalMortality.toFixed(2)} kg\n- FCR: ${result.fcr.toFixed(2)}`,
-              suggestions: language === 'en'
-                ? ['Compare ponds', 'Feed efficiency', 'Growth trend']
-                : ['So sánh ao', 'Hiệu quả thức ăn', 'Xu hướng tăng trưởng'],
-            };
-          } else {
-            return {
-              content: language === 'en'
-                ? `No daily report data available for Pond ${pondId} yet. Please submit daily reports to calculate biomass.`
-                : `Chưa có dữ liệu báo cáo cho Ao ${pondId}. Vui lòng gửi báo cáo hàng ngày để tính sinh khối.`,
-              suggestions: language === 'en'
-                ? ['Add daily report', 'View pond details', 'Farm summary']
-                : ['Thêm báo cáo', 'Chi tiết ao', 'Tóm tắt'],
-            };
-          }
+        // Debug logging
+        console.log(`Chatbot biomass query for ${pondId}:`, {
+          pondFound: !!pond,
+          reportsCount: pondReports.length,
+          totalPonds: ponds.length,
+          totalReports: dailyReports.length,
+          pondIds: ponds.map(p => p.pondId),
+        });
+        
+        if (!pond) {
+          return {
+            content: language === 'en'
+              ? `Pond ${pondId} not found in the system. Available ponds: ${ponds.map(p => p.pondId).join(', ') || 'None created yet'}`
+              : `Không tìm thấy Ao ${pondId}. Các ao có sẵn: ${ponds.map(p => p.pondId).join(', ') || 'Chưa có ao nào'}`,
+            suggestions: language === 'en'
+              ? ['View all ponds', 'Farm summary', 'Add pond']
+              : ['Xem tất cả ao', 'Tóm tắt', 'Thêm ao'],
+          };
+        }
+        
+        const result = calculateBiomass(pond, pondReports);
+        if (result.valid && result.latestReport) {
+          return {
+            content: language === 'en'
+              ? `Biomass Report for Pond ${pondId}:\n\n- Current DOC: ${result.latestReport.doc} days\n- Average Size: ${result.latestReport.sizeG.toFixed(1)}g\n- Net Biomass (est.): ${result.biomass.toFixed(1)} kg\n- Total Feed: ${result.totalFeed.toFixed(1)} kg\n- Total Mortality: ${result.totalMortality.toFixed(2)} kg\n- FCR: ${result.fcr.toFixed(2)}`
+              : `Báo cáo sinh khối Ao ${pondId}:\n\n- DOC hiện tại: ${result.latestReport.doc} ngày\n- Kích cỡ TB: ${result.latestReport.sizeG.toFixed(1)}g\n- Sinh khối ước tính: ${result.biomass.toFixed(1)} kg\n- Tổng thức ăn: ${result.totalFeed.toFixed(1)} kg\n- Tổng hao hụt: ${result.totalMortality.toFixed(2)} kg\n- FCR: ${result.fcr.toFixed(2)}`,
+            suggestions: language === 'en'
+              ? ['Compare ponds', 'Feed efficiency', 'Growth trend']
+              : ['So sánh ao', 'Hiệu quả thức ăn', 'Xu hướng tăng trưởng'],
+          };
+        } else {
+          return {
+            content: language === 'en'
+              ? `Pond ${pondId} found but no valid daily report data available yet (${pondReports.length} reports). Please submit daily reports with shrimp size data to calculate biomass.`
+              : `Tìm thấy Ao ${pondId} nhưng chưa có dữ liệu báo cáo hợp lệ (${pondReports.length} báo cáo). Vui lòng gửi báo cáo hàng ngày với dữ liệu kích cỡ tôm để tính sinh khối.`,
+            suggestions: language === 'en'
+              ? ['Add daily report', 'View pond details', 'Farm summary']
+              : ['Thêm báo cáo', 'Chi tiết ao', 'Tóm tắt'],
+          };
         }
       }
       
