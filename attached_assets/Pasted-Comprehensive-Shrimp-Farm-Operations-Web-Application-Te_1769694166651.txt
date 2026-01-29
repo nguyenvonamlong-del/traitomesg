@@ -1,0 +1,437 @@
+Comprehensive Shrimp Farm Operations Web Application - Technical Specification
+Overview
+A full-stack web application for managing shrimp farming operations across 36+ ponds with real-time monitoring, daily reporting, alerts, and AI-assisted recommendations.
+
+Technology Stack
+Framework: React with TypeScript
+Routing: React Router v6 (using 'react-router' package, NOT 'react-router-dom')
+Styling: Tailwind CSS v4
+Charts: Recharts library
+Icons: Lucide React
+State Management: React Context API
+Form Handling: React Hook Form v7.55.0
+Application Architecture
+Context Providers (Hierarchical Structure)
+App
+└── LanguageProvider
+    └── AuthProvider
+        └── AppDataProvider
+            └── Router
+Core Contexts
+1. LanguageContext (/contexts/language-context.tsx)
+Bilingual support: English and Vietnamese
+Persistent language preference in localStorage
+Translation function t(key) for all UI text
+Language toggle functionality
+2. AuthContext (/contexts/auth-context.tsx)
+User authentication state management
+Three user roles: ADMIN, MANAGER, EMPLOYEE
+Mock authentication (username/password pairs)
+Role-based permissions system
+Pond access control (employees assigned to specific ponds)
+MFA flag (simulated)
+Mock Users:
+
+admin/admin123 - Full system access
+manager/manager123 - Management access, no employee-level restrictions
+employee/employee123 - Limited to assigned ponds (B1, B2, C3)
+3. AppDataContext (/contexts/app-data-context.tsx)
+Centralized data store for entire application
+Mock data for ponds, sensor readings, daily reports, catalogs
+Pond transfer history management
+Functions: refreshData(), addPondTransfer(), updatePondData()
+Data Structures
+Pond Object
+{
+  pondId: string;
+  groupZone: string;
+  currentShrimpTypeKey: string;
+  shrimpType: string;
+  status: 'GOOD' | 'WARNING' | 'BAD';
+  sizeM2: number;
+  depthM: number;
+}
+Pond Transfer Object
+{
+  id: string;
+  sourcePondId: string;
+  destinationPondId: string;
+  biomassKg: number;
+  mortalityKg: number;
+  notes: string;
+  transferredBy: string;
+  transferredAt: string (ISO date);
+}
+Daily Report Data Structure
+Individual data points per pond per DOC (Day of Culture)
+Metrics: sizeG, adgGPerDay, foodAmount, numberOfFeed, mortalityKg, DO, temperature, pH
+Individual treatment types tracked separately
+Individual supplement types tracked separately
+Routing Structure
+Public Routes
+/auth/login - Login page with language selector
+Protected Routes (requires authentication)
+/app - Dashboard (default landing page)
+/app/ponds - Ponds list and management
+/app/ponds/:pondId - Individual pond details
+/app/daily-report - Single pond daily reporting
+/app/bulk-report - Bulk daily reporting (ADMIN/MANAGER only)
+/app/catalogs - Catalog management (ADMIN/MANAGER only)
+/app/alerts - Alert rule management (ADMIN/MANAGER only)
+/app/audit-logs - Audit log viewer (ADMIN/MANAGER only)
+/app/settings - User settings
+Page Descriptions
+1. Login Page (/pages/auth/login.tsx)
+Username/password authentication
+Language toggle (EN/VI)
+Remember me checkbox
+MFA indicator (simulated)
+Gradient background with shrimp farm imagery aesthetic
+Responsive design
+2. Dashboard Page (/pages/dashboard.tsx)
+Key Metrics Section:
+
+Total ponds count
+Active ponds (non-BAD status)
+Critical alerts count
+Reports submitted today
+Pond Status Pie Chart:
+
+Visual breakdown: Good, Warning, Bad status
+Recent Alerts Summary:
+
+Live alert cards with:
+Alert type and severity (CRITICAL/WARNING)
+Pond ID
+Status indicators (OPEN, INVESTIGATING, IN_PROGRESS, RESOLVED)
+Assigned user information
+Timestamp
+Trending Analysis Section (Main Feature):
+
+Pond Selection Panel: Multi-select checkboxes for ponds (up to 12 shown)
+Metrics Selection Panel: Multi-select checkboxes for all available metrics
+Line Chart:
+Multiple overlaid lines (one per pond-metric combination)
+Dual Y-axes (left: primary metrics like size, ADG; right: secondary like feed, mortality)
+X-axis: Days of Culture (DOC)
+Color-coded lines with pond-specific variations
+Individual treatment types as selectable metrics
+Individual supplement types as selectable metrics
+Diagnosis Overlay Feature:
+Hexagonal badges positioned on chart at specific DOC points
+Color-coded by severity (HIGH: red, MEDIUM: orange, LOW: yellow)
+Animated pulse effect
+Hover tooltips showing diagnosis details (bilingual)
+Toggle button to show/hide diagnoses
+Diagnosis legend below chart with full event details
+Summary Statistics Cards: Avg size, ADG, feed consumption, mortality rate
+Raw Data Table:
+
+Sortable columns (click headers to sort ascending/descending)
+Columns: Pond, DOC, Size, ADG, Feed, Num Feed, Mortality, DO, Temp, pH, Treatment columns, Supplement columns
+Color-coded mortality values (red > 0.6kg, yellow > 0.4kg)
+Copy to clipboard button (tab-separated format for Excel/Sheets)
+Filtered by selected ponds from chart above
+Feed & Mortality Summary Table:
+
+Cumulative calculations per pond
+Formula displayed: Total Food = (Food Amount × Number of Feeds) - Mortality
+Columns: Pond ID, Total Food Fed, Total Mortality, Total Biomass
+Grand total row with conditional formatting
+Color-coded mortality totals
+3. Ponds Page (/pages/ponds.tsx)
+Header:
+
+Title with pond count
+"Transfer Pond" button (gradient blue-to-purple)
+Filters:
+
+Search by pond ID
+Status filter dropdown (All, Good, Warning, Bad)
+Pond Grid:
+
+Card layout (responsive grid: 1 col mobile, 4 cols desktop)
+Each card shows:
+Pond ID and zone
+Status badge (color-coded)
+Shrimp type
+Mock sensor readings (temperature, DO, pH with icons)
+"View Details" button
+Click card to navigate to pond detail page
+Transfer Pond Modal (when button clicked):
+
+Source pond dropdown with info card
+Destination pond dropdown with info card
+Visual transfer indicator (Pond A → Pond B arrow)
+Biomass input (kg) with validation
+Mortality during transfer input (optional)
+Real-time calculation summary:
+Total biomass
+Mortality loss
+Net transfer
+Mortality rate percentage
+Notes textarea
+Form validation with error messages
+Success confirmation screen
+4. Daily Report Page (/pages/daily-report.tsx)
+Form sections:
+
+Pond selection dropdown (filtered by user permissions)
+Date picker
+DOC (Day of Culture) number input
+Basic measurements (size, ADG)
+Feed information (amount, number of feeds)
+Water quality (DO, temperature, pH, salinity, turbidity)
+Mortality tracking
+Dynamic Treatments Section:
+"Add Treatment" button
+Each treatment has: type dropdown, dosage, unit dropdown, notes
+Remove button per treatment
+Dynamic Supplements Section:
+"Add Supplement" button
+Each supplement has: type dropdown, dosage, unit dropdown, notes
+Remove button per supplement
+Observations textarea
+Photo upload section
+Submit button
+5. Bulk Report Page (/pages/bulk-report.tsx)
+Date picker for bulk operation
+Table with all accessible ponds
+Inline editing for each pond's metrics
+DOC, size, ADG, feed, water quality inputs
+Bulk treatments and supplements
+"Submit All Reports" button
+Idempotency key generation
+6. Catalogs Page (/pages/catalogs.tsx)
+Tabbed Interface:
+
+Shrimp Types tab
+Feed Types tab
+Treatment Types tab
+Supplement Types tab
+Diagnosis Types tab
+Each tab shows:
+
+Table with key, name (EN/VI), description, attributes
+Add new button
+Edit and delete actions per row
+JSON schema enforcement
+7. Alerts Page (/pages/alerts.tsx)
+Two main sections:
+
+Alert Rules Management:
+
+Table of validation rules for daily report inputs
+Columns: Field, Rule Type, Threshold, Severity, Actions
+Add Rule button opens modal with:
+Field selection
+Rule type (MIN, MAX, RANGE)
+Threshold values
+Severity dropdown
+Action policies
+Edit/Delete functionality
+Status toggles (active/inactive)
+Recent Alerts Summary:
+
+Same as dashboard, but full list
+Filtering options
+Assignment management
+8. Settings Page (/pages/settings.tsx)
+User profile information
+Password change form
+Language preference
+Notification settings
+Role and permissions display
+9. Audit Logs Page (/pages/audit-logs.tsx)
+Immutable log table
+Columns: Timestamp, User, Action, Entity Type, Entity ID, Changes
+Filtering by date range, user, action type
+Export to CSV functionality
+JSON diff viewer for changes
+Shared Components
+MainLayout (/components/layouts/main-layout.tsx)
+Top navigation bar with:
+Logo and app name
+Language toggle button
+User profile dropdown (name, role, avatar)
+Left sidebar (collapsible on mobile) with:
+Navigation menu items (filtered by role)
+Active route highlighting
+Logout button
+Main content area with React Router Outlet
+Mobile hamburger menu
+Farm Chatbot component (bottom right)
+FarmChatbot (/components/farm-chatbot.tsx)
+Features:
+
+Floating chat button (bottom right, blue gradient)
+Expandable chat window
+Message history with timestamps
+User and assistant message bubbles
+Typing indicator with animated dots
+Smart suggestion chips above input
+Input field with send button
+Minimize and close buttons
+AI Response Logic:
+
+Keyword-based pattern matching
+Context-aware responses using real pond data
+Categories:
+Critical alerts with specific pond IDs
+Pond data queries (latest status, water quality)
+Growth metrics (size, ADG calculations)
+Mortality analysis with averages
+Water quality summaries
+Farm-wide summaries with statistics
+General greetings and help
+Provides actionable suggestions
+Uses actual data from AppDataContext
+TransferPondModal (/components/transfer-pond-modal.tsx)
+Full-screen modal overlay
+Two-column layout for source/destination
+Real-time pond information cards with status colors
+Visual arrow indicator between ponds
+Input validation with inline error messages
+Calculation summary panel
+Success animation with checkmark
+Auto-close after success
+TransferHistory (/components/transfer-history.tsx)
+Comprehensive table of all transfers
+Columns: Transfer details (source→destination), Biomass, Mortality, Net Transfer, User, Timestamp
+Color-coded efficiency indicators
+Summary footer with aggregated statistics
+Empty state when no transfers
+Design System
+Color Palette
+Primary: Blue (#3b82f6) to Purple (#9333ea) gradients
+Success: Green (#10b981)
+Warning: Yellow/Orange (#f59e0b)
+Error: Red (#ef4444)
+Neutral: Gray scales for text and borders
+Typography
+Headings: Bold, large sizes (text-3xl, text-2xl, text-xl)
+Body: Regular weight, readable sizes (text-sm, text-base)
+All text uses default Tailwind font stack
+Component Patterns
+Rounded corners (rounded-lg, rounded-xl)
+Drop shadows on cards (shadow-lg)
+Hover effects with transitions
+Gradient backgrounds for primary actions
+Border colors from gray-200 to gray-300
+Status badges with colored backgrounds and borders
+Responsive Design
+Mobile-first approach
+Breakpoints: sm (640px), md (768px), lg (1024px), xl (1280px)
+Collapsible sidebar on mobile
+Grid layouts that stack on mobile
+Hamburger menu for navigation
+Touch-friendly button sizes (min 44px)
+Data Flow
+Authentication Flow:
+
+User enters credentials → AuthContext validates → Sets user state → Redirects to /app
+Dashboard Data Flow:
+
+Dashboard mounts → useAppData() hook → Fetches pond data → Calculates metrics → Renders charts and tables
+Transfer Flow:
+
+User opens modal → Selects ponds → Enters amounts → Validates → addPondTransfer() → Updates dailyReports → Updates pondTransfers array → Modal shows success
+Chatbot Flow:
+
+User types message → Pattern matching against keywords → Queries AppDataContext → Formats response with real data → Displays with suggestions
+Permission System
+Role Hierarchy
+ADMIN: Full access to all features
+MANAGER: Access to all ponds, bulk operations, catalog/alert management
+EMPLOYEE: Limited to assigned ponds, no admin features
+Permission Keys
+bulk_operations - Bulk report page access
+edit_catalogs - Catalog management access
+edit_alerts - Alert rule management access
+view_audit - Audit log viewer access
+* - Available to all authenticated users
+Implementation
+canAccessPond(pondId) function in AuthContext
+Menu items filtered by role in MainLayout
+Route-level guards redirect unauthorized users
+Mock Data
+Ponds (36 total)
+Groups: A (A1-A12), B (B1-B12), C (C1-C12)
+Mix of GOOD, WARNING, BAD statuses
+Various shrimp types: Vannamei, Black Tiger, etc.
+Sensor Readings
+Temperature: 27-30°C range
+DO: 5-8 mg/L range
+pH: 7.5-8.5 range
+Timestamps and pond associations
+Daily Reports
+Historical data for ponds A1, A2, A3, B1, B2
+DOC range: 30-60 days
+Complete metric sets per DOC
+Treatment and supplement data (mostly zeros, simulating normal operations)
+Diagnoses
+Specific DOC events tied to ponds
+Types: Vibrio Infection, White Spot Disease, Early Mortality Syndrome
+Severity levels: LOW, MEDIUM, HIGH
+Special Features
+1. Trending Chart with Diagnosis Overlay
+Unique hexagonal badges positioned on chart
+Hover tooltips with detailed information
+Correlation between diagnoses and metric changes
+Toggle visibility without losing position
+Educational component explaining interpretation
+2. Treatment/Supplement Tracking
+Each type tracked as individual metric
+Selectable in chart for trend analysis
+Dynamic form sections for daily reports
+Catalog-driven dropdowns
+3. Transfer System
+Complete audit trail of biomass movements
+Mortality tracking during transfers
+Efficiency calculations
+Integration with daily report system
+Affects pond-level biomass calculations
+4. Smart Copy-to-Clipboard
+Tab-separated format for spreadsheet compatibility
+Fallback method for browser restrictions
+Visual feedback with success message
+Includes all visible table data
+File Structure
+/src
+  /components
+    /layouts
+      main-layout.tsx
+    farm-chatbot.tsx
+    transfer-pond-modal.tsx
+    transfer-history.tsx
+  /contexts
+    auth-context.tsx
+    language-context.tsx
+    app-data-context.tsx
+  /pages
+    /auth
+      login.tsx
+    dashboard.tsx
+    ponds.tsx
+    daily-report.tsx
+    bulk-report.tsx
+    catalogs.tsx
+    alerts.tsx
+    audit-logs.tsx
+    settings.tsx
+  /utils
+    mock-data.ts
+  /styles
+    globals.css (Tailwind v4 configuration)
+  routes.ts
+  App.tsx
+Key Implementation Notes
+React Router: Must use 'react-router' package, not 'react-router-dom'
+Context Hierarchy: Language → Auth → AppData → Router (strict order)
+Chatbot: Only renders when authenticated to ensure context availability
+Form Validation: Inline error messages with red borders and icons
+Loading States: Typing indicators, button disabled states
+Error Handling: Try-catch blocks with user-friendly messages
+Accessibility: Proper labels, ARIA attributes, keyboard navigation
+Performance: Memoization for complex calculations, lazy loading for routes
+This specification should provide complete information to regenerate the application in any React-based development tool or framework.
