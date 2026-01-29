@@ -37,6 +37,16 @@ import { TransferPondModal } from '@/components/transfer-pond-modal';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { pondCreateSchema, type Pond, type PondStatus } from '@shared/schema';
 import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
+
+interface UserWithoutPassword {
+  id: string;
+  username: string;
+  role: string;
+  displayName: string;
+  mfaEnabled: boolean;
+  assignedPonds?: string[];
+}
 
 const editPondSchema = z.object({
   pondId: z.string().min(1, "Pond ID is required"),
@@ -44,6 +54,7 @@ const editPondSchema = z.object({
   depthM: z.number().min(0.5, "Depth must be at least 0.5 m"),
   currentShrimpTypeKey: z.string().min(1, "Shrimp type is required"),
   status: z.enum(['GOOD', 'WARNING', 'BAD']),
+  assignedTo: z.string().optional(),
 });
 
 export default function PondsPage() {
@@ -60,6 +71,10 @@ export default function PondsPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const canManagePonds = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+
+  const { data: users = [] } = useQuery<UserWithoutPassword[]>({
+    queryKey: ['/api/users'],
+  });
 
   const createForm = useForm({
     resolver: zodResolver(pondCreateSchema),
@@ -80,6 +95,7 @@ export default function PondsPage() {
       depthM: 1.5,
       currentShrimpTypeKey: 'vannamei',
       status: 'GOOD' as PondStatus,
+      assignedTo: '',
     },
   });
 
@@ -209,6 +225,7 @@ export default function PondsPage() {
       depthM: pond.depthM,
       currentShrimpTypeKey: pond.currentShrimpTypeKey,
       status: pond.status,
+      assignedTo: pond.assignedTo || '',
     });
     setIsEditModalOpen(true);
   };
@@ -583,6 +600,34 @@ export default function PondsPage() {
                         <SelectItem value="GOOD">{t('status.good')}</SelectItem>
                         <SelectItem value="WARNING">{t('status.warning')}</SelectItem>
                         <SelectItem value="BAD">{t('status.bad')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editForm.control}
+                name="assignedTo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{language === 'en' ? 'Assigned To' : 'Phân công cho'}</FormLabel>
+                    <Select 
+                      onValueChange={(val) => field.onChange(val === '__unassigned__' ? '' : val)} 
+                      value={field.value || '__unassigned__'}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-assigned-to">
+                          <SelectValue placeholder={language === 'en' ? 'Select user' : 'Chọn người dùng'} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="__unassigned__">{language === 'en' ? 'Unassigned' : 'Chưa phân công'}</SelectItem>
+                        {users.map((u) => (
+                          <SelectItem key={u.username} value={u.username}>
+                            {u.displayName} ({u.username})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

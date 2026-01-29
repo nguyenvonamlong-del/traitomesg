@@ -39,6 +39,7 @@ export interface Pond {
   sizeM2: number;
   depthM: number;
   isActive: boolean;
+  assignedTo?: string;
 }
 
 // Sensor reading interface

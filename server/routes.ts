@@ -137,6 +137,13 @@ export async function registerRoutes(
     return res.json({ success: true });
   });
   
+  // User routes (list users without passwords)
+  app.get("/api/users", async (req, res) => {
+    const users = await storage.getUsers();
+    const sanitizedUsers = users.map(({ password, ...user }) => user);
+    return res.json(sanitizedUsers);
+  });
+  
   // Pond routes
   app.get("/api/ponds", async (req, res) => {
     const ponds = await storage.getPonds();

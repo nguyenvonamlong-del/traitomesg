@@ -23,6 +23,7 @@ export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   
   // Pond operations
@@ -93,6 +94,9 @@ function generatePonds(): Pond[] {
         status = 'WARNING';
       }
       
+      const assignedUsers = ['admin', 'manager', 'employee'];
+      const assignedTo = assignedUsers[Math.floor(Math.random() * assignedUsers.length)];
+      
       ponds.push({
         pondId: `${zone}${i}`,
         groupZone: zone,
@@ -102,6 +106,7 @@ function generatePonds(): Pond[] {
         sizeM2: 500 + Math.floor(Math.random() * 500),
         depthM: 1.2 + Math.random() * 0.6,
         isActive: true,
+        assignedTo,
       });
     }
   });
@@ -357,6 +362,10 @@ export class MemStorage implements IStorage {
   
   async getUserByUsername(username: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(user => user.username === username);
+  }
+  
+  async getUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
   }
   
   async createUser(insertUser: InsertUser): Promise<User> {

@@ -14,6 +14,9 @@ import {
   Stethoscope,
   Pill,
   Sparkles,
+  Clock,
+  User,
+  ArrowRight,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -86,6 +89,34 @@ export default function DashboardPage() {
     { name: t('status.warning'), value: ponds.filter((p) => p.status === 'WARNING').length, color: COLORS.warning },
     { name: t('status.bad'), value: ponds.filter((p) => p.status === 'BAD').length, color: COLORS.bad },
   ];
+
+  // Recent Activities data
+  const today = new Date().toISOString().split('T')[0];
+  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  
+  // Get recent reports with status info
+  const recentReports = useMemo(() => {
+    return [...dailyReports]
+      .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
+      .slice(0, 10)
+      .map(report => {
+        // Find yesterday's report for the same pond to compare status
+        const yesterdayReport = dailyReports.find(
+          r => r.pondId === report.pondId && r.date === yesterday
+        );
+        return {
+          ...report,
+          yesterdayStatus: yesterdayReport?.healthStatus || null,
+        };
+      });
+  }, [dailyReports, yesterday]);
+
+  // Count ponds without reports today
+  const activePondIds = ponds.filter(p => p.isActive).map(p => p.pondId);
+  const pondsWithReportsToday = new Set(
+    dailyReports.filter(r => r.date === today).map(r => r.pondId)
+  );
+  const pondsWithoutReportsToday = activePondIds.filter(id => !pondsWithReportsToday.has(id));
 
   // Filter reports for selected ponds
   const filteredReports = useMemo(() => {
@@ -313,6 +344,117 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Recent Activities */}
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg" data-testid="title-recent-activities">
+                {language === 'en' ? 'Recent Activities' : 'Hoạt động gần đây'}
+              </CardTitle>
+            </div>
+            {pondsWithoutReportsToday.length > 0 && (
+              <Badge variant="destructive" data-testid="badge-missing-reports">
+                {pondsWithoutReportsToday.length} {language === 'en' ? 'ponds without reports today' : 'ao chưa có báo cáo hôm nay'}
+              </Badge>
+            )}
+          </div>
+          <CardDescription>
+            {language === 'en' 
+              ? 'Recent daily report submissions with status changes'
+              : 'Báo cáo hàng ngày gần đây với thay đổi trạng thái'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recentReports.length === 0 ? (
+            <div className="text-center text-muted-foreground py-8">
+              {language === 'en' ? 'No reports submitted yet.' : 'Chưa có báo cáo nào được gửi.'}
+            </div>
+          ) : (
+            <ScrollArea className="h-64">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{language === 'en' ? 'Timestamp' : 'Thời gian'}</TableHead>
+                    <TableHead>{language === 'en' ? 'Owner' : 'Người gửi'}</TableHead>
+                    <TableHead>{language === 'en' ? 'Pond' : 'Ao'}</TableHead>
+                    <TableHead>{language === 'en' ? 'DOC' : 'DOC'}</TableHead>
+                    <TableHead>{language === 'en' ? 'Status Change' : 'Thay đổi TT'}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recentReports.map((report) => {
+                    const getStatusBadge = (status: string | null) => {
+                      if (!status) return null;
+                      const variant = status === 'GOOD' ? 'default' : status === 'OBSERVING' ? 'secondary' : 'destructive';
+                      const label = status === 'GOOD' 
+                        ? (language === 'en' ? 'Good' : 'Tốt')
+                        : status === 'OBSERVING' 
+                          ? (language === 'en' ? 'Observing' : 'Theo dõi')
+                          : (language === 'en' ? 'Bad' : 'Kém');
+                      return <Badge variant={variant} className="text-xs">{label}</Badge>;
+                    };
+                    
+                    return (
+                      <TableRow key={report.id} data-testid={`row-activity-${report.id}`}>
+                        <TableCell className="text-xs">
+                          {new Date(report.submittedAt).toLocaleString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <User className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-sm" data-testid={`text-activity-owner-${report.id}`}>{report.submittedBy}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" data-testid={`badge-activity-pond-${report.id}`}>{report.pondId}</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm">{report.doc}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            {report.yesterdayStatus ? (
+                              <>
+                                {getStatusBadge(report.yesterdayStatus)}
+                                <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                                {getStatusBadge(report.healthStatus)}
+                              </>
+                            ) : (
+                              getStatusBadge(report.healthStatus)
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          )}
+          {pondsWithoutReportsToday.length > 0 && (
+            <div className="mt-4 p-3 rounded-lg bg-muted/50 border">
+              <p className="text-sm font-medium mb-2" data-testid="text-missing-reports-title">
+                {language === 'en' 
+                  ? `${pondsWithoutReportsToday.length} ponds without daily reports today:`
+                  : `${pondsWithoutReportsToday.length} ao chưa có báo cáo hôm nay:`}
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {pondsWithoutReportsToday.slice(0, 20).map(pondId => (
+                  <Badge key={pondId} variant="outline" className="text-xs" data-testid={`badge-missing-pond-${pondId}`}>
+                    {pondId}
+                  </Badge>
+                ))}
+                {pondsWithoutReportsToday.length > 20 && (
+                  <Badge variant="secondary" className="text-xs">
+                    +{pondsWithoutReportsToday.length - 20} {language === 'en' ? 'more' : 'nữa'}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Pond Status & Recent Alerts */}
       <div className="grid lg:grid-cols-2 gap-6">
