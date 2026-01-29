@@ -416,4 +416,31 @@ export type PermissionKey =
 export interface InsertUser {
   username: string;
   password: string;
+  role?: UserRole;
+  displayName?: string;
+  assignedPonds?: string[];
+  mfaEnabled?: boolean;
 }
+
+// User update schema
+export const userUpdateSchema = z.object({
+  displayName: z.string().min(1).optional(),
+  role: z.enum(['ADMIN', 'MANAGER', 'EMPLOYEE']).optional(),
+  assignedPonds: z.array(z.string()).optional(),
+  mfaEnabled: z.boolean().optional(),
+});
+
+// User create schema
+export const userCreateSchema = z.object({
+  username: z.string().min(3, "Username must be at least 3 characters"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  displayName: z.string().min(1, "Display name is required"),
+  role: z.enum(['ADMIN', 'MANAGER', 'EMPLOYEE']),
+  assignedPonds: z.array(z.string()).optional(),
+  mfaEnabled: z.boolean().optional(),
+});
+
+// Password reset schema
+export const passwordResetSchema = z.object({
+  newPassword: z.string().min(6, "Password must be at least 6 characters"),
+});

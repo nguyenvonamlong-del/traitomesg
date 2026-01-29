@@ -25,6 +25,9 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(username: string, updates: Partial<Omit<User, 'id' | 'password'>>): Promise<User | undefined>;
+  deleteUser(username: string): Promise<boolean>;
+  resetUserPassword(username: string, newPassword: string): Promise<User | undefined>;
   
   // Pond operations
   getPonds(): Promise<Pond[]>;
@@ -374,12 +377,35 @@ export class MemStorage implements IStorage {
       id,
       username: insertUser.username,
       password: insertUser.password,
-      role: 'EMPLOYEE',
-      displayName: insertUser.username,
-      mfaEnabled: false,
+      role: insertUser.role || 'EMPLOYEE',
+      displayName: insertUser.displayName || insertUser.username,
+      assignedPonds: insertUser.assignedPonds,
+      mfaEnabled: insertUser.mfaEnabled || false,
     };
     this.users.set(id, user);
     return user;
+  }
+
+  async updateUser(username: string, updates: Partial<Omit<User, 'id' | 'password'>>): Promise<User | undefined> {
+    const user = Array.from(this.users.values()).find(u => u.username === username);
+    if (!user) return undefined;
+    const updated = { ...user, ...updates };
+    this.users.set(user.id, updated);
+    return updated;
+  }
+
+  async deleteUser(username: string): Promise<boolean> {
+    const user = Array.from(this.users.values()).find(u => u.username === username);
+    if (!user) return false;
+    return this.users.delete(user.id);
+  }
+
+  async resetUserPassword(username: string, newPassword: string): Promise<User | undefined> {
+    const user = Array.from(this.users.values()).find(u => u.username === username);
+    if (!user) return undefined;
+    const updated = { ...user, password: newPassword };
+    this.users.set(user.id, updated);
+    return updated;
   }
   
   // Pond operations

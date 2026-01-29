@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { loginSchema, dailyReportSchema, pondTransferSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema } from "@shared/schema";
+import { loginSchema, dailyReportSchema, pondTransferSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema, userCreateSchema, userUpdateSchema, passwordResetSchema } from "@shared/schema";
 import { z } from "zod";
 
 // Bulk report schema
@@ -137,11 +137,161 @@ export async function registerRoutes(
     return res.json({ success: true });
   });
   
-  // User routes (list users without passwords)
+  // User routes (list users without passwords) - Admin and Manager can list users
   app.get("/api/users", async (req, res) => {
+    const currentUser = (req as any).user;
+    // Only authenticated Admin/Manager can list all users
+    if (!currentUser || (currentUser.role !== 'ADMIN' && currentUser.role !== 'MANAGER')) {
+      return res.status(403).json({ error: "Unauthorized: Only Admin or Manager can list users" });
+    }
     const users = await storage.getUsers();
     const sanitizedUsers = users.map(({ password, ...user }) => user);
     return res.json(sanitizedUsers);
+  });
+
+  // Create user (Admin only)
+  app.post("/api/users", requireRole(['ADMIN']), async (req, res) => {
+    const result = userCreateSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    // Check if username already exists
+    const existingUser = await storage.getUserByUsername(result.data.username);
+    if (existingUser) {
+      return res.status(409).json({ error: "Username already exists" });
+    }
+    
+    const newUser = await storage.createUser(result.data);
+    
+    // Log the action
+    const currentUser = (req as any).user;
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: currentUser.userId,
+      username: currentUser.username,
+      action: 'CREATE_USER',
+      entityType: 'USER',
+      entityId: newUser.id,
+      changes: { username: { old: null, new: result.data.username } },
+    });
+    
+    const { password: _, ...userWithoutPassword } = newUser;
+    return res.status(201).json(userWithoutPassword);
+  });
+
+  // Update user (Admin only)
+  app.patch("/api/users/:username", requireRole(['ADMIN']), async (req, res) => {
+    const result = userUpdateSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const targetUser = await storage.getUserByUsername(req.params.username);
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    const updated = await storage.updateUser(req.params.username, result.data);
+    if (!updated) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    // Log the action
+    const currentUser = (req as any).user;
+    const changes: Record<string, { old: unknown; new: unknown }> = {};
+    if (result.data.displayName !== undefined && result.data.displayName !== targetUser.displayName) {
+      changes.displayName = { old: targetUser.displayName, new: result.data.displayName };
+    }
+    if (result.data.role !== undefined && result.data.role !== targetUser.role) {
+      changes.role = { old: targetUser.role, new: result.data.role };
+    }
+    if (result.data.assignedPonds !== undefined) {
+      changes.assignedPonds = { old: targetUser.assignedPonds, new: result.data.assignedPonds };
+    }
+    if (result.data.mfaEnabled !== undefined && result.data.mfaEnabled !== targetUser.mfaEnabled) {
+      changes.mfaEnabled = { old: targetUser.mfaEnabled, new: result.data.mfaEnabled };
+    }
+    
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: currentUser.userId,
+      username: currentUser.username,
+      action: 'UPDATE_USER',
+      entityType: 'USER',
+      entityId: updated.id,
+      changes,
+    });
+    
+    const { password: _, ...userWithoutPassword } = updated;
+    return res.json(userWithoutPassword);
+  });
+
+  // Delete user (Admin only)
+  app.delete("/api/users/:username", requireRole(['ADMIN']), async (req, res) => {
+    const targetUser = await storage.getUserByUsername(req.params.username);
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    // Prevent deleting self
+    const currentUser = (req as any).user;
+    if (targetUser.username === currentUser.username) {
+      return res.status(400).json({ error: "Cannot delete your own account" });
+    }
+    
+    const deleted = await storage.deleteUser(req.params.username);
+    if (!deleted) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    // Log the action
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: currentUser.userId,
+      username: currentUser.username,
+      action: 'DELETE_USER',
+      entityType: 'USER',
+      entityId: targetUser.id,
+      changes: { username: { old: targetUser.username, new: null } },
+    });
+    
+    return res.json({ success: true });
+  });
+
+  // Reset user password (Admin only)
+  app.patch("/api/users/:username/reset-password", requireRole(['ADMIN']), async (req, res) => {
+    const result = passwordResetSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const targetUser = await storage.getUserByUsername(req.params.username);
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    const updated = await storage.resetUserPassword(req.params.username, result.data.newPassword);
+    if (!updated) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    // Log the action (don't log actual passwords)
+    const currentUser = (req as any).user;
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: currentUser.userId,
+      username: currentUser.username,
+      action: 'RESET_PASSWORD',
+      entityType: 'USER',
+      entityId: targetUser.id,
+      changes: { password: { old: '[redacted]', new: '[redacted]' } },
+    });
+    
+    return res.json({ success: true });
   });
   
   // Pond routes
