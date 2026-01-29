@@ -1,5 +1,5 @@
 import { useRoute, Link } from 'wouter';
-import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar } from 'lucide-react';
+import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -333,6 +333,138 @@ export default function PondDetailsPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Photos & Videos */}
+      {(() => {
+        const allAttachments = reports.flatMap((report) =>
+          (report.attachments || []).map((attachment) => ({
+            ...attachment,
+            reportDate: report.date,
+            submittedBy: report.submittedBy,
+            submittedAt: report.submittedAt,
+            doc: report.doc,
+          }))
+        ).sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+
+        if (allAttachments.length === 0) {
+          return (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2" data-testid="title-media-section">
+                  <Image className="h-5 w-5" />
+                  {language === 'en' ? 'Photos & Videos' : 'Hình ảnh & Video'}
+                </CardTitle>
+                <CardDescription data-testid="text-media-description">
+                  {language === 'en' 
+                    ? 'All media uploaded for this pond from daily reports'
+                    : 'Tất cả hình ảnh và video đã tải lên từ báo cáo hàng ngày'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground text-center py-8" data-testid="text-media-empty">
+                  {language === 'en' 
+                    ? 'No photos or videos have been uploaded for this pond yet.'
+                    : 'Chưa có hình ảnh hoặc video nào được tải lên cho ao này.'}
+                </p>
+              </CardContent>
+            </Card>
+          );
+        }
+
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2" data-testid="title-media-section">
+                <Image className="h-5 w-5" />
+                {language === 'en' ? 'Photos & Videos' : 'Hình ảnh & Video'}
+                <Badge variant="secondary" className="ml-2" data-testid="badge-media-count">{allAttachments.length}</Badge>
+              </CardTitle>
+              <CardDescription data-testid="text-media-description">
+                {language === 'en' 
+                  ? 'All media uploaded for this pond from daily reports'
+                  : 'Tất cả hình ảnh và video đã tải lên từ báo cáo hàng ngày'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {allAttachments.map((attachment, index) => (
+                  <div 
+                    key={`${attachment.url}-${index}`}
+                    className="border rounded-md overflow-hidden bg-muted/30"
+                    data-testid={`attachment-item-${index}`}
+                  >
+                    <div className="aspect-video relative bg-muted flex items-center justify-center">
+                      {attachment.type === 'image' ? (
+                        <img 
+                          src={attachment.url} 
+                          alt={attachment.name}
+                          className="w-full h-full object-cover"
+                          data-testid={`img-attachment-thumbnail-${index}`}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                            e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                          }}
+                        />
+                      ) : (
+                        <video 
+                          src={attachment.url}
+                          className="w-full h-full object-cover"
+                          controls={false}
+                          muted
+                          data-testid={`video-attachment-thumbnail-${index}`}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                            e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                          }}
+                        />
+                      )}
+                      <div className="hidden absolute inset-0 flex items-center justify-center bg-muted">
+                        {attachment.type === 'image' ? (
+                          <Image className="h-12 w-12 text-muted-foreground" />
+                        ) : (
+                          <Video className="h-12 w-12 text-muted-foreground" />
+                        )}
+                      </div>
+                      <div className="absolute top-2 left-2">
+                        <Badge variant="secondary" className="text-xs" data-testid={`badge-attachment-type-${index}`}>
+                          {attachment.type === 'image' ? (
+                            <><Image className="h-3 w-3 mr-1" /> {language === 'en' ? 'Photo' : 'Ảnh'}</>
+                          ) : (
+                            <><Video className="h-3 w-3 mr-1" /> Video</>
+                          )}
+                        </Badge>
+                      </div>
+                      <a 
+                        href={attachment.url} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="absolute top-2 right-2"
+                        data-testid={`link-attachment-external-${index}`}
+                      >
+                        <Button variant="secondary" size="icon" data-testid={`button-attachment-external-${index}`}>
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      </a>
+                    </div>
+                    <div className="p-3 space-y-1">
+                      <p className="font-medium text-sm truncate" title={attachment.name} data-testid={`text-attachment-name-${index}`}>
+                        {attachment.name}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span data-testid={`text-attachment-doc-${index}`}>DOC {attachment.doc}</span>
+                        <span data-testid={`text-attachment-date-${index}`}>{new Date(attachment.submittedAt).toLocaleDateString()}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground" data-testid={`text-attachment-owner-${index}`}>
+                        {language === 'en' ? 'By' : 'Bởi'}: {attachment.submittedBy}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
     </div>
   );
 }
