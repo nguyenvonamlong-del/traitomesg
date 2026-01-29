@@ -1,0 +1,566 @@
+import { randomUUID } from "crypto";
+import { eq, desc } from "drizzle-orm";
+import { db } from "./db";
+import {
+  usersTable,
+  pondsTable,
+  sensorReadingsTable,
+  dailyReportsTable,
+  pondTransfersTable,
+  alertsTable,
+  alertRulesTable,
+  diagnosesTable,
+  shrimpTypesTable,
+  feedTypesTable,
+  treatmentTypesTable,
+  supplementTypesTable,
+  diagnosisTypesTable,
+  auditLogsTable,
+  sessionsTable,
+} from "@shared/schema";
+import type {
+  User,
+  InsertUser,
+  Pond,
+  SensorReading,
+  DailyReportData,
+  PondTransfer,
+  Alert,
+  AlertRule,
+  Diagnosis,
+  ShrimpType,
+  FeedType,
+  TreatmentType,
+  SupplementType,
+  DiagnosisType,
+  AuditLog,
+  Treatment,
+  Supplement,
+  ReportDiagnosis,
+  Attachment,
+  PondStatus,
+  HealthStatus,
+  AlertSeverity,
+  AlertStatus,
+  DiagnosisSeverity,
+  UserRole,
+} from "@shared/schema";
+import { IStorage } from "./storage";
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+    if (!user) return undefined;
+    return this.mapUser(user);
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username));
+    if (!user) return undefined;
+    return this.mapUser(user);
+  }
+
+  async getUsers(): Promise<User[]> {
+    const users = await db.select().from(usersTable);
+    return users.map(u => this.mapUser(u));
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = randomUUID();
+    const [user] = await db.insert(usersTable).values({
+      id,
+      username: insertUser.username,
+      password: insertUser.password,
+      role: insertUser.role || 'EMPLOYEE',
+      displayName: insertUser.displayName || insertUser.username,
+      assignedPonds: insertUser.assignedPonds || null,
+      mfaEnabled: insertUser.mfaEnabled || false,
+    }).returning();
+    return this.mapUser(user);
+  }
+
+  async updateUser(username: string, updates: Partial<Omit<User, 'id' | 'password'>>): Promise<User | undefined> {
+    const updateData: Record<string, unknown> = {};
+    if (updates.displayName !== undefined) updateData.displayName = updates.displayName;
+    if (updates.role !== undefined) updateData.role = updates.role;
+    if (updates.assignedPonds !== undefined) updateData.assignedPonds = updates.assignedPonds;
+    if (updates.mfaEnabled !== undefined) updateData.mfaEnabled = updates.mfaEnabled;
+    
+    const [user] = await db.update(usersTable)
+      .set(updateData)
+      .where(eq(usersTable.username, username))
+      .returning();
+    if (!user) return undefined;
+    return this.mapUser(user);
+  }
+
+  async deleteUser(username: string): Promise<boolean> {
+    const result = await db.delete(usersTable).where(eq(usersTable.username, username)).returning();
+    return result.length > 0;
+  }
+
+  async resetUserPassword(username: string, newPassword: string): Promise<User | undefined> {
+    const [user] = await db.update(usersTable)
+      .set({ password: newPassword })
+      .where(eq(usersTable.username, username))
+      .returning();
+    if (!user) return undefined;
+    return this.mapUser(user);
+  }
+
+  async getPonds(): Promise<Pond[]> {
+    const ponds = await db.select().from(pondsTable);
+    return ponds.map(p => this.mapPond(p));
+  }
+
+  async getPond(pondId: string): Promise<Pond | undefined> {
+    const [pond] = await db.select().from(pondsTable).where(eq(pondsTable.pondId, pondId));
+    if (!pond) return undefined;
+    return this.mapPond(pond);
+  }
+
+  async createPond(pondData: Omit<Pond, 'status' | 'isActive' | 'shrimpType'>): Promise<Pond> {
+    const shrimpTypes: Record<string, string> = {
+      vannamei: 'Vannamei',
+      black_tiger: 'Black Tiger',
+      monodon: 'Monodon',
+    };
+    
+    const [pond] = await db.insert(pondsTable).values({
+      pondId: pondData.pondId,
+      groupZone: pondData.groupZone,
+      currentShrimpTypeKey: pondData.currentShrimpTypeKey,
+      shrimpType: shrimpTypes[pondData.currentShrimpTypeKey] || pondData.currentShrimpTypeKey,
+      status: 'GOOD',
+      sizeM2: pondData.sizeM2,
+      depthM: pondData.depthM,
+      isActive: true,
+      assignedTo: pondData.assignedTo || null,
+    }).returning();
+    return this.mapPond(pond);
+  }
+
+  async updatePond(pondId: string, updates: Partial<Pond>): Promise<Pond | undefined> {
+    const updateData: Record<string, unknown> = {};
+    
+    if (updates.currentShrimpTypeKey) {
+      const shrimpTypes: Record<string, string> = {
+        vannamei: 'Vannamei',
+        black_tiger: 'Black Tiger',
+        monodon: 'Monodon',
+      };
+      updateData.currentShrimpTypeKey = updates.currentShrimpTypeKey;
+      updateData.shrimpType = shrimpTypes[updates.currentShrimpTypeKey] || updates.currentShrimpTypeKey;
+    }
+    if (updates.status !== undefined) updateData.status = updates.status;
+    if (updates.isActive !== undefined) updateData.isActive = updates.isActive;
+    if (updates.sizeM2 !== undefined) updateData.sizeM2 = updates.sizeM2;
+    if (updates.depthM !== undefined) updateData.depthM = updates.depthM;
+    if (updates.groupZone !== undefined) updateData.groupZone = updates.groupZone;
+    if (updates.assignedTo !== undefined) updateData.assignedTo = updates.assignedTo;
+
+    if (updates.pondId && updates.pondId !== pondId) {
+      const [oldPond] = await db.select().from(pondsTable).where(eq(pondsTable.pondId, pondId));
+      if (!oldPond) return undefined;
+      
+      await db.delete(pondsTable).where(eq(pondsTable.pondId, pondId));
+      const [newPond] = await db.insert(pondsTable).values({
+        ...oldPond,
+        ...updateData,
+        pondId: updates.pondId,
+      }).returning();
+      return this.mapPond(newPond);
+    }
+
+    const [pond] = await db.update(pondsTable)
+      .set(updateData)
+      .where(eq(pondsTable.pondId, pondId))
+      .returning();
+    if (!pond) return undefined;
+    return this.mapPond(pond);
+  }
+
+  async getSensorReadings(): Promise<SensorReading[]> {
+    const readings = await db.select().from(sensorReadingsTable);
+    return readings.map(r => ({
+      id: r.id,
+      pondId: r.pondId,
+      temperature: r.temperature,
+      dissolvedOxygen: r.dissolvedOxygen,
+      pH: r.pH,
+      timestamp: r.timestamp.toISOString(),
+    }));
+  }
+
+  async getSensorReading(pondId: string): Promise<SensorReading | undefined> {
+    const [reading] = await db.select().from(sensorReadingsTable).where(eq(sensorReadingsTable.pondId, pondId));
+    if (!reading) return undefined;
+    return {
+      id: reading.id,
+      pondId: reading.pondId,
+      temperature: reading.temperature,
+      dissolvedOxygen: reading.dissolvedOxygen,
+      pH: reading.pH,
+      timestamp: reading.timestamp.toISOString(),
+    };
+  }
+
+  async getDailyReports(): Promise<DailyReportData[]> {
+    const reports = await db.select().from(dailyReportsTable);
+    return reports.map(r => this.mapDailyReport(r));
+  }
+
+  async getDailyReportsByPond(pondId: string): Promise<DailyReportData[]> {
+    const reports = await db.select().from(dailyReportsTable).where(eq(dailyReportsTable.pondId, pondId));
+    return reports.map(r => this.mapDailyReport(r));
+  }
+
+  async createDailyReport(report: Omit<DailyReportData, 'id'>): Promise<DailyReportData> {
+    const id = `report-${randomUUID()}`;
+    const [newReport] = await db.insert(dailyReportsTable).values({
+      id,
+      pondId: report.pondId,
+      date: report.date,
+      doc: report.doc,
+      sizeG: report.sizeG,
+      adgGPerDay: report.adgGPerDay,
+      foodAmount: report.foodAmount,
+      numberOfFeed: report.numberOfFeed,
+      feedTypeKey: report.feedTypeKey || null,
+      healthStatus: report.healthStatus,
+      mortalityKg: report.mortalityKg,
+      dissolvedOxygen: report.dissolvedOxygen,
+      temperature: report.temperature,
+      pH: report.pH,
+      salinity: report.salinity || null,
+      turbidity: report.turbidity || null,
+      treatments: report.treatments as unknown as Record<string, unknown>,
+      supplements: report.supplements as unknown as Record<string, unknown>,
+      diagnoses: report.diagnoses as unknown as Record<string, unknown>,
+      attachments: (report.attachments || []) as unknown as Record<string, unknown>,
+      observations: report.observations || null,
+      submittedBy: report.submittedBy,
+      submittedAt: new Date(report.submittedAt),
+    }).returning();
+    return this.mapDailyReport(newReport);
+  }
+
+  async getPondTransfers(): Promise<PondTransfer[]> {
+    const transfers = await db.select().from(pondTransfersTable);
+    return transfers.map(t => ({
+      id: t.id,
+      sourcePondId: t.sourcePondId,
+      destinationPondId: t.destinationPondId,
+      biomassKg: t.biomassKg,
+      mortalityKg: t.mortalityKg,
+      notes: t.notes || '',
+      transferredBy: t.transferredBy,
+      transferredAt: t.transferredAt.toISOString(),
+    }));
+  }
+
+  async createPondTransfer(transfer: Omit<PondTransfer, 'id'>): Promise<PondTransfer> {
+    const id = `transfer-${randomUUID()}`;
+    const [newTransfer] = await db.insert(pondTransfersTable).values({
+      id,
+      sourcePondId: transfer.sourcePondId,
+      destinationPondId: transfer.destinationPondId,
+      biomassKg: transfer.biomassKg,
+      mortalityKg: transfer.mortalityKg,
+      notes: transfer.notes || null,
+      transferredBy: transfer.transferredBy,
+      transferredAt: new Date(transfer.transferredAt),
+    }).returning();
+    return {
+      id: newTransfer.id,
+      sourcePondId: newTransfer.sourcePondId,
+      destinationPondId: newTransfer.destinationPondId,
+      biomassKg: newTransfer.biomassKg,
+      mortalityKg: newTransfer.mortalityKg,
+      notes: newTransfer.notes || '',
+      transferredBy: newTransfer.transferredBy,
+      transferredAt: newTransfer.transferredAt.toISOString(),
+    };
+  }
+
+  async getAlerts(): Promise<Alert[]> {
+    const alerts = await db.select().from(alertsTable);
+    return alerts.map(a => this.mapAlert(a));
+  }
+
+  async updateAlertStatus(alertId: string, status: string, resolvedAt?: string): Promise<Alert | undefined> {
+    const updateData: Record<string, unknown> = { status };
+    if (resolvedAt) {
+      updateData.resolvedAt = new Date(resolvedAt);
+    }
+    
+    const [alert] = await db.update(alertsTable)
+      .set(updateData)
+      .where(eq(alertsTable.id, alertId))
+      .returning();
+    if (!alert) return undefined;
+    return this.mapAlert(alert);
+  }
+
+  async getAlertRules(): Promise<AlertRule[]> {
+    const rules = await db.select().from(alertRulesTable);
+    return rules.map(r => ({
+      id: r.id,
+      field: r.field,
+      ruleType: r.ruleType as 'MIN' | 'MAX' | 'RANGE',
+      minValue: r.minValue || undefined,
+      maxValue: r.maxValue || undefined,
+      severity: r.severity as AlertSeverity,
+      isActive: r.isActive,
+      actionPolicy: r.actionPolicy,
+    }));
+  }
+
+  async createAlertRule(rule: Omit<AlertRule, 'id'>): Promise<AlertRule> {
+    const id = `rule-${randomUUID()}`;
+    const [newRule] = await db.insert(alertRulesTable).values({
+      id,
+      field: rule.field,
+      ruleType: rule.ruleType,
+      minValue: rule.minValue || null,
+      maxValue: rule.maxValue || null,
+      severity: rule.severity,
+      isActive: rule.isActive,
+      actionPolicy: rule.actionPolicy,
+    }).returning();
+    return {
+      id: newRule.id,
+      field: newRule.field,
+      ruleType: newRule.ruleType as 'MIN' | 'MAX' | 'RANGE',
+      minValue: newRule.minValue || undefined,
+      maxValue: newRule.maxValue || undefined,
+      severity: newRule.severity as AlertSeverity,
+      isActive: newRule.isActive,
+      actionPolicy: newRule.actionPolicy,
+    };
+  }
+
+  async updateAlertRule(ruleId: string, updates: Partial<AlertRule>): Promise<AlertRule | undefined> {
+    const updateData: Record<string, unknown> = {};
+    if (updates.field !== undefined) updateData.field = updates.field;
+    if (updates.ruleType !== undefined) updateData.ruleType = updates.ruleType;
+    if (updates.minValue !== undefined) updateData.minValue = updates.minValue;
+    if (updates.maxValue !== undefined) updateData.maxValue = updates.maxValue;
+    if (updates.severity !== undefined) updateData.severity = updates.severity;
+    if (updates.isActive !== undefined) updateData.isActive = updates.isActive;
+    if (updates.actionPolicy !== undefined) updateData.actionPolicy = updates.actionPolicy;
+    
+    const [rule] = await db.update(alertRulesTable)
+      .set(updateData)
+      .where(eq(alertRulesTable.id, ruleId))
+      .returning();
+    if (!rule) return undefined;
+    return {
+      id: rule.id,
+      field: rule.field,
+      ruleType: rule.ruleType as 'MIN' | 'MAX' | 'RANGE',
+      minValue: rule.minValue || undefined,
+      maxValue: rule.maxValue || undefined,
+      severity: rule.severity as AlertSeverity,
+      isActive: rule.isActive,
+      actionPolicy: rule.actionPolicy,
+    };
+  }
+
+  async deleteAlertRule(ruleId: string): Promise<boolean> {
+    const result = await db.delete(alertRulesTable).where(eq(alertRulesTable.id, ruleId)).returning();
+    return result.length > 0;
+  }
+
+  async getDiagnoses(): Promise<Diagnosis[]> {
+    const diagnoses = await db.select().from(diagnosesTable);
+    return diagnoses.map(d => ({
+      id: d.id,
+      pondId: d.pondId,
+      doc: d.doc,
+      typeKey: d.typeKey,
+      typeName: d.typeName,
+      severity: d.severity as DiagnosisSeverity,
+      description: d.description,
+      descriptionVi: d.descriptionVi,
+      diagnosedAt: d.diagnosedAt.toISOString(),
+    }));
+  }
+
+  async getDiagnosesByPond(pondId: string): Promise<Diagnosis[]> {
+    const diagnoses = await db.select().from(diagnosesTable).where(eq(diagnosesTable.pondId, pondId));
+    return diagnoses.map(d => ({
+      id: d.id,
+      pondId: d.pondId,
+      doc: d.doc,
+      typeKey: d.typeKey,
+      typeName: d.typeName,
+      severity: d.severity as DiagnosisSeverity,
+      description: d.description,
+      descriptionVi: d.descriptionVi,
+      diagnosedAt: d.diagnosedAt.toISOString(),
+    }));
+  }
+
+  async getShrimpTypes(): Promise<ShrimpType[]> {
+    const types = await db.select().from(shrimpTypesTable);
+    return types;
+  }
+
+  async getFeedTypes(): Promise<FeedType[]> {
+    const types = await db.select().from(feedTypesTable);
+    return types;
+  }
+
+  async getTreatmentTypes(): Promise<TreatmentType[]> {
+    const types = await db.select().from(treatmentTypesTable);
+    return types;
+  }
+
+  async getSupplementTypes(): Promise<SupplementType[]> {
+    const types = await db.select().from(supplementTypesTable);
+    return types;
+  }
+
+  async getDiagnosisTypes(): Promise<DiagnosisType[]> {
+    const types = await db.select().from(diagnosisTypesTable);
+    return types;
+  }
+
+  async getAuditLogs(): Promise<AuditLog[]> {
+    const logs = await db.select().from(auditLogsTable).orderBy(desc(auditLogsTable.timestamp));
+    return logs.map(l => ({
+      id: l.id,
+      timestamp: l.timestamp.toISOString(),
+      userId: l.userId,
+      username: l.username,
+      action: l.action,
+      entityType: l.entityType,
+      entityId: l.entityId,
+      changes: l.changes as Record<string, { old: unknown; new: unknown }>,
+    }));
+  }
+
+  async createAuditLog(log: Omit<AuditLog, 'id'>): Promise<AuditLog> {
+    const id = `audit-${randomUUID()}`;
+    const [newLog] = await db.insert(auditLogsTable).values({
+      id,
+      timestamp: new Date(log.timestamp),
+      userId: log.userId,
+      username: log.username,
+      action: log.action,
+      entityType: log.entityType,
+      entityId: log.entityId,
+      changes: log.changes as unknown as Record<string, unknown>,
+    }).returning();
+    return {
+      id: newLog.id,
+      timestamp: newLog.timestamp.toISOString(),
+      userId: newLog.userId,
+      username: newLog.username,
+      action: newLog.action,
+      entityType: newLog.entityType,
+      entityId: newLog.entityId,
+      changes: newLog.changes as Record<string, { old: unknown; new: unknown }>,
+    };
+  }
+
+  async getSession(sessionId: string): Promise<{ userId: string; username: string; expiresAt: Date } | undefined> {
+    const [session] = await db.select().from(sessionsTable).where(eq(sessionsTable.id, sessionId));
+    if (!session) return undefined;
+    if (new Date() > session.expiresAt) {
+      await db.delete(sessionsTable).where(eq(sessionsTable.id, sessionId));
+      return undefined;
+    }
+    return {
+      userId: session.userId,
+      username: session.username,
+      expiresAt: session.expiresAt,
+    };
+  }
+
+  async createSession(userId: string, username: string, expiresAt: Date): Promise<string> {
+    const id = randomUUID();
+    await db.insert(sessionsTable).values({
+      id,
+      userId,
+      username,
+      expiresAt,
+    });
+    return id;
+  }
+
+  async deleteSession(sessionId: string): Promise<void> {
+    await db.delete(sessionsTable).where(eq(sessionsTable.id, sessionId));
+  }
+
+  private mapUser(u: typeof usersTable.$inferSelect): User {
+    return {
+      id: u.id,
+      username: u.username,
+      password: u.password,
+      role: u.role as UserRole,
+      displayName: u.displayName,
+      assignedPonds: u.assignedPonds || undefined,
+      mfaEnabled: u.mfaEnabled,
+    };
+  }
+
+  private mapPond(p: typeof pondsTable.$inferSelect): Pond {
+    return {
+      pondId: p.pondId,
+      groupZone: p.groupZone,
+      currentShrimpTypeKey: p.currentShrimpTypeKey,
+      shrimpType: p.shrimpType,
+      status: p.status as PondStatus,
+      sizeM2: p.sizeM2,
+      depthM: p.depthM,
+      isActive: p.isActive,
+      assignedTo: p.assignedTo || undefined,
+    };
+  }
+
+  private mapDailyReport(r: typeof dailyReportsTable.$inferSelect): DailyReportData {
+    return {
+      id: r.id,
+      pondId: r.pondId,
+      date: r.date,
+      doc: r.doc,
+      sizeG: r.sizeG,
+      adgGPerDay: r.adgGPerDay,
+      foodAmount: r.foodAmount,
+      numberOfFeed: r.numberOfFeed,
+      feedTypeKey: r.feedTypeKey || undefined,
+      healthStatus: r.healthStatus as HealthStatus,
+      mortalityKg: r.mortalityKg,
+      dissolvedOxygen: r.dissolvedOxygen,
+      temperature: r.temperature,
+      pH: r.pH,
+      salinity: r.salinity || undefined,
+      turbidity: r.turbidity || undefined,
+      treatments: (r.treatments as Treatment[]) || [],
+      supplements: (r.supplements as Supplement[]) || [],
+      diagnoses: (r.diagnoses as ReportDiagnosis[]) || [],
+      attachments: (r.attachments as Attachment[]) || [],
+      observations: r.observations || undefined,
+      submittedBy: r.submittedBy,
+      submittedAt: r.submittedAt.toISOString(),
+    };
+  }
+
+  private mapAlert(a: typeof alertsTable.$inferSelect): Alert {
+    return {
+      id: a.id,
+      type: a.type,
+      severity: a.severity as AlertSeverity,
+      pondId: a.pondId,
+      message: a.message,
+      status: a.status as AlertStatus,
+      assignedTo: a.assignedTo || undefined,
+      createdAt: a.createdAt.toISOString(),
+      resolvedAt: a.resolvedAt?.toISOString(),
+    };
+  }
+}
+
+export const dbStorage = new DatabaseStorage();

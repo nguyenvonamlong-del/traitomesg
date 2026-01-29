@@ -42,14 +42,45 @@ const alertRuleUpdateSchema = z.object({
   actionPolicy: z.string().optional(),
 });
 
-// Simple session store (in-memory for demo)
-const sessions = new Map<string, { userId: string; username: string; role: string }>();
+// Session cache for performance (backed by database)
+const sessionCache = new Map<string, { userId: string; username: string; role: string; expiresAt: Date }>();
 
 // Endpoints that don't require authentication (paths after /api prefix)
 const publicEndpoints = ['/auth/login', '/auth/logout'];
 
+// Helper to get session (check cache first, then database)
+async function getSessionWithRole(sessionId: string): Promise<{ userId: string; username: string; role: string } | null> {
+  // Check cache first
+  const cached = sessionCache.get(sessionId);
+  if (cached) {
+    if (new Date() > cached.expiresAt) {
+      sessionCache.delete(sessionId);
+      return null;
+    }
+    return { userId: cached.userId, username: cached.username, role: cached.role };
+  }
+  
+  // Check database
+  const session = await storage.getSession(sessionId);
+  if (!session) return null;
+  
+  // Get user to get role
+  const user = await storage.getUserByUsername(session.username);
+  if (!user) return null;
+  
+  // Cache the session
+  sessionCache.set(sessionId, {
+    userId: session.userId,
+    username: session.username,
+    role: user.role,
+    expiresAt: session.expiresAt,
+  });
+  
+  return { userId: session.userId, username: session.username, role: user.role };
+}
+
 // Auth middleware for protected routes
-const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
+const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
   // Skip auth for public endpoints
   if (publicEndpoints.includes(req.path)) {
     return next();
@@ -60,7 +91,7 @@ const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
   // For GET requests, allow unauthenticated access (read-only operations)
   if (req.method === 'GET') {
     if (sessionId) {
-      const session = sessions.get(sessionId);
+      const session = await getSessionWithRole(sessionId);
       (req as any).user = session || null;
     } else {
       (req as any).user = null;
@@ -73,7 +104,7 @@ const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
     return res.status(401).json({ error: "Authentication required" });
   }
   
-  const session = sessions.get(sessionId);
+  const session = await getSessionWithRole(sessionId);
   if (!session) {
     return res.status(401).json({ error: "Invalid session" });
   }
@@ -120,19 +151,28 @@ export async function registerRoutes(
       return res.status(401).json({ error: "Invalid credentials" });
     }
     
-    // Create session
-    const sessionId = `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    sessions.set(sessionId, { userId: user.id, username: user.username, role: user.role });
+    // Create session with 7-day expiry
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const sessionId = await storage.createSession(user.id, user.username, expiresAt);
+    
+    // Cache the session
+    sessionCache.set(sessionId, {
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      expiresAt,
+    });
     
     // Don't send password in response
     const { password: _, ...userWithoutPassword } = user;
     return res.json({ user: userWithoutPassword, sessionId });
   });
   
-  app.post("/api/auth/logout", (req, res) => {
+  app.post("/api/auth/logout", async (req, res) => {
     const sessionId = req.headers['x-session-id'] as string;
     if (sessionId) {
-      sessions.delete(sessionId);
+      await storage.deleteSession(sessionId);
+      sessionCache.delete(sessionId);
     }
     return res.json({ success: true });
   });

@@ -95,6 +95,19 @@ Preferred communication style: Simple, everyday language.
 - Health status comparison (yesterday vs today) with color-coded indicators
 - O(1) optimized lookups using Map-based data structures
 
+### Database Migration (January 2026)
+- Migrated from in-memory storage to PostgreSQL using Drizzle ORM
+- Created database tables for all entities: users, ponds, sensor_readings, daily_reports, pond_transfers, alerts, alert_rules, diagnoses, catalog tables, audit_logs, sessions
+- Database storage implementation in server/db-storage.ts
+- Automatic fallback to in-memory storage if DATABASE_URL not set
+- Seed script in server/seed.ts to populate initial data
+
+### Persistent Session Management
+- Sessions stored in PostgreSQL database for persistence across restarts
+- In-memory session cache for performance optimization
+- Sessions expire after 7 days
+- Login creates session in database, logout deletes it
+
 ## External Dependencies
 
 ### Database

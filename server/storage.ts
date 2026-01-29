@@ -29,6 +29,11 @@ export interface IStorage {
   deleteUser(username: string): Promise<boolean>;
   resetUserPassword(username: string, newPassword: string): Promise<User | undefined>;
   
+  // Session operations
+  getSession(sessionId: string): Promise<{ userId: string; username: string; expiresAt: Date } | undefined>;
+  createSession(userId: string, username: string, expiresAt: Date): Promise<string>;
+  deleteSession(sessionId: string): Promise<void>;
+  
   // Pond operations
   getPonds(): Promise<Pond[]>;
   getPond(pondId: string): Promise<Pond | undefined>;
@@ -577,6 +582,31 @@ export class MemStorage implements IStorage {
     this.auditLogs.set(id, newLog);
     return newLog;
   }
+
+  private sessions: Map<string, { userId: string; username: string; expiresAt: Date }> = new Map();
+
+  async getSession(sessionId: string): Promise<{ userId: string; username: string; expiresAt: Date } | undefined> {
+    const session = this.sessions.get(sessionId);
+    if (!session) return undefined;
+    if (new Date() > session.expiresAt) {
+      this.sessions.delete(sessionId);
+      return undefined;
+    }
+    return session;
+  }
+
+  async createSession(userId: string, username: string, expiresAt: Date): Promise<string> {
+    const id = randomUUID();
+    this.sessions.set(id, { userId, username, expiresAt });
+    return id;
+  }
+
+  async deleteSession(sessionId: string): Promise<void> {
+    this.sessions.delete(sessionId);
+  }
 }
 
-export const storage = new MemStorage();
+// Use database storage if DATABASE_URL is set, otherwise use in-memory storage
+import { dbStorage } from "./db-storage";
+
+export const storage: IStorage = process.env.DATABASE_URL ? dbStorage : new MemStorage();
