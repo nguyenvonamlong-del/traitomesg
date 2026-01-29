@@ -274,7 +274,7 @@ export function FarmChatbot() {
     return (
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full shadow-lg gradient-bg border-0"
+        className="fixed bottom-6 left-6 z-50 h-14 w-14 rounded-full shadow-lg gradient-bg border-0"
         size="icon"
         data-testid="button-chatbot-open"
       >
@@ -286,7 +286,7 @@ export function FarmChatbot() {
   if (isMinimized) {
     return (
       <div
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-card border shadow-lg px-4 py-2 cursor-pointer"
+        className="fixed bottom-6 left-6 z-50 flex items-center gap-2 rounded-full bg-card border shadow-lg px-4 py-2 cursor-pointer"
         onClick={() => setIsMinimized(false)}
         data-testid="chatbot-minimized"
       >
@@ -311,7 +311,7 @@ export function FarmChatbot() {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 w-80 sm:w-96 rounded-xl bg-card border shadow-2xl flex flex-col max-h-[32rem]" data-testid="chatbot-window">
+    <div className="fixed bottom-6 left-6 z-50 w-80 sm:w-96 rounded-xl bg-card border shadow-2xl flex flex-col max-h-[32rem]" data-testid="chatbot-window">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b gradient-bg rounded-t-xl">
         <div className="flex items-center gap-2">
