@@ -96,19 +96,21 @@ export default function DashboardPage() {
   
   // Get recent reports with status info
   const recentReports = useMemo(() => {
+    // Build a lookup map for yesterday's reports by pondId for O(1) access
+    const yesterdayReportsMap = new Map<string, string | null>();
+    dailyReports.forEach(r => {
+      if (r.date === yesterday) {
+        yesterdayReportsMap.set(r.pondId, r.healthStatus || null);
+      }
+    });
+
     return [...dailyReports]
       .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
       .slice(0, 10)
-      .map(report => {
-        // Find yesterday's report for the same pond to compare status
-        const yesterdayReport = dailyReports.find(
-          r => r.pondId === report.pondId && r.date === yesterday
-        );
-        return {
-          ...report,
-          yesterdayStatus: yesterdayReport?.healthStatus || null,
-        };
-      });
+      .map(report => ({
+        ...report,
+        yesterdayStatus: yesterdayReportsMap.get(report.pondId) || null,
+      }));
   }, [dailyReports, yesterday]);
 
   // Count ponds without reports today
@@ -363,8 +365,8 @@ export default function DashboardPage() {
           </div>
           <CardDescription>
             {language === 'en' 
-              ? 'Recent daily report submissions with status changes'
-              : 'Báo cáo hàng ngày gần đây với thay đổi trạng thái'}
+              ? 'Recent daily report submissions with health status changes'
+              : 'Các báo cáo hàng ngày gần đây với thay đổi trạng thái sức khỏe'}
           </CardDescription>
         </CardHeader>
         <CardContent>
