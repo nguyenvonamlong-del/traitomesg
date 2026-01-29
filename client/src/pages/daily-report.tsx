@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Plus, Trash2, FileText, Check, Heart, Stethoscope } from 'lucide-react';
+import { Loader2, Plus, Trash2, FileText, Check, Heart, Stethoscope, Image, Video, X } from 'lucide-react';
+import { ObjectUploader } from '@/components/ObjectUploader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +27,7 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
 import { useAuth } from '@/contexts/auth-context';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { dailyReportSchema, type HealthStatus, type DiagnosisSeverity } from '@shared/schema';
+import { dailyReportSchema, type HealthStatus, type DiagnosisSeverity, type Attachment } from '@shared/schema';
 import { z } from 'zod';
 
 const extendedReportSchema = dailyReportSchema.extend({
@@ -60,6 +61,7 @@ export default function DailyReportPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
 
   const accessiblePonds = ponds.filter((p) => canAccessPond(p.pondId) && p.isActive !== false);
 
@@ -106,7 +108,11 @@ export default function DailyReportPage() {
   const onSubmit = async (data: ExtendedReportInput) => {
     setIsLoading(true);
     try {
-      await apiRequest('POST', '/api/reports', data);
+      const reportData = {
+        ...data,
+        attachments: attachments.map(a => ({ name: a.name, url: a.url, type: a.type })),
+      };
+      await apiRequest('POST', '/api/reports', reportData);
       await queryClient.invalidateQueries({ queryKey: ['/api/reports'] });
       
       setIsSuccess(true);
@@ -119,6 +125,7 @@ export default function DailyReportPage() {
 
       setTimeout(() => {
         form.reset();
+        setAttachments([]);
         setIsSuccess(false);
       }, 2000);
     } catch (error: any) {
@@ -934,6 +941,96 @@ export default function DailyReportPage() {
                     </FormItem>
                   )}
                 />
+              </CardContent>
+            </Card>
+
+            {/* Attachments */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Image className="h-5 w-5" />
+                  {language === 'en' ? 'Photos & Videos' : 'Ảnh & Video'}
+                </CardTitle>
+                <CardDescription>
+                  {language === 'en' 
+                    ? 'Upload photos or videos of the pond condition' 
+                    : 'Tải lên ảnh hoặc video về tình trạng ao'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex gap-2">
+                    <ObjectUploader
+                      maxNumberOfFiles={5}
+                      maxFileSize={52428800}
+                      onGetUploadParameters={async (file) => {
+                        const response = await fetch('/api/uploads/request-url', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            name: file.name,
+                            size: file.size,
+                            contentType: file.type,
+                          }),
+                        });
+                        const data = await response.json();
+                        return {
+                          method: 'PUT' as const,
+                          url: data.uploadURL,
+                          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+                        };
+                      }}
+                      onComplete={(result) => {
+                        const successful = result.successful || [];
+                        const newAttachments: Attachment[] = successful.map((file) => ({
+                          name: file.name || 'Unknown',
+                          url: `/objects/uploads/${file.id}`,
+                          type: file.type?.startsWith('video/') ? 'video' : 'image',
+                        }));
+                        setAttachments((prev) => [...prev, ...newAttachments]);
+                        toast({
+                          title: language === 'en' ? 'Upload Complete' : 'Tải lên hoàn tất',
+                          description: language === 'en' 
+                            ? `${successful.length} file(s) uploaded successfully`
+                            : `${successful.length} tệp đã tải lên thành công`,
+                        });
+                      }}
+                      buttonClassName="gap-2"
+                    >
+                      <Image className="h-4 w-4" />
+                      {language === 'en' ? 'Upload Files' : 'Tải lên tệp'}
+                    </ObjectUploader>
+                  </div>
+
+                  {attachments.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {attachments.map((attachment, index) => (
+                        <div
+                          key={index}
+                          className="relative group rounded-lg border bg-muted/50 p-2"
+                        >
+                          <div className="aspect-square flex items-center justify-center">
+                            {attachment.type === 'video' ? (
+                              <Video className="h-12 w-12 text-muted-foreground" />
+                            ) : (
+                              <Image className="h-12 w-12 text-muted-foreground" />
+                            )}
+                          </div>
+                          <p className="text-xs text-center truncate mt-1">{attachment.name}</p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="absolute -top-2 -right-2 h-6 w-6 bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
 

@@ -101,6 +101,10 @@ export async function registerRoutes(
   // Apply auth middleware to all /api routes
   app.use('/api', authMiddleware);
   
+  // Register object storage routes for file uploads
+  const { registerObjectStorageRoutes } = await import('./replit_integrations/object_storage');
+  registerObjectStorageRoutes(app);
+  
   // Auth routes
   app.post("/api/auth/login", async (req, res) => {
     const result = loginSchema.safeParse(req.body);
@@ -263,6 +267,7 @@ export async function registerRoutes(
         severity: d.severity,
         notes: d.notes,
       })),
+      attachments: reportData.attachments || [],
       submittedBy: user?.username || 'system',
       submittedAt: new Date().toISOString(),
     });
@@ -298,6 +303,8 @@ export async function registerRoutes(
         date,
         treatments: [],
         supplements: [],
+        diagnoses: [],
+        healthStatus: 'GOOD' as const,
         submittedBy: user?.username || submittedBy || 'system',
         submittedAt: new Date().toISOString(),
       });
@@ -474,6 +481,84 @@ export async function registerRoutes(
   app.get("/api/audit-logs", async (req, res) => {
     const logs = await storage.getAuditLogs();
     return res.json(logs);
+  });
+
+  // AI Chat routes
+  app.post("/api/chat/conversations", async (req, res) => {
+    const { title } = req.body;
+    const conversation = {
+      id: Date.now(),
+      title: title || 'Farm Chat',
+      createdAt: new Date().toISOString(),
+    };
+    return res.status(201).json(conversation);
+  });
+
+  app.post("/api/chat/message", async (req, res) => {
+    const { message } = req.body;
+    
+    if (!message) {
+      return res.status(400).json({ error: "Message is required" });
+    }
+
+    try {
+      const OpenAI = (await import('openai')).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      // Get farm context
+      const ponds = await storage.getPonds();
+      const alerts = await storage.getAlerts();
+      const dailyReports = await storage.getDailyReports();
+      
+      const farmContext = `
+You are a helpful shrimp farm assistant. Here's the current farm status:
+- Total ponds: ${ponds.length}
+- Good status ponds: ${ponds.filter(p => p.status === 'GOOD').length}
+- Warning ponds: ${ponds.filter(p => p.status === 'WARNING').length}
+- Bad status ponds: ${ponds.filter(p => p.status === 'BAD').length}
+- Open alerts: ${alerts.filter(a => a.status === 'OPEN').length}
+- Critical alerts: ${alerts.filter(a => a.severity === 'CRITICAL' && a.status === 'OPEN').length}
+- Daily reports: ${dailyReports.length}
+
+Recent alerts: ${alerts.slice(0, 5).map(a => `${a.pondId}: ${a.message} (${a.severity})`).join('; ')}
+
+Respond helpfully about the farm status, water quality, growth metrics, or any other farm-related queries.`;
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      const stream = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: farmContext },
+          { role: 'user', content: message },
+        ],
+        stream: true,
+        max_tokens: 1024,
+      });
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || '';
+        if (content) {
+          res.write(`data: ${JSON.stringify({ content })}\n\n`);
+        }
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Chat error:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to process message" });
+      } else {
+        res.write(`data: ${JSON.stringify({ error: "Failed to process message" })}\n\n`);
+        res.end();
+      }
+    }
   });
 
   return httpServer;

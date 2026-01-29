@@ -129,7 +129,7 @@ function SidebarNav() {
 
 function Header() {
   const { user } = useAuth();
-  const { language, toggleLanguage } = useLanguage();
+  const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
   return (
@@ -137,15 +137,36 @@ function Header() {
       <SidebarTrigger data-testid="button-sidebar-toggle" />
 
       <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleLanguage}
-          data-testid="button-language-toggle"
-        >
-          <Globe className="h-5 w-5" />
-          <span className="sr-only">Toggle language</span>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="button-language-toggle"
+            >
+              <Globe className="h-5 w-5" />
+              <span className="sr-only">Select language</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={() => setLanguage('en')}
+              className={language === 'en' ? 'bg-accent' : ''}
+              data-testid="menu-item-english"
+            >
+              <span className="mr-2 font-bold text-xs">EN</span>
+              English
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setLanguage('vi')}
+              className={language === 'vi' ? 'bg-accent' : ''}
+              data-testid="menu-item-vietnamese"
+            >
+              <span className="mr-2 font-bold text-xs">VI</span>
+              Tiếng Việt
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <Button
           variant="ghost"
@@ -197,9 +218,8 @@ function Header() {
 function MobileNav() {
   const [isOpen, setIsOpen] = useState(false);
   const [location] = useLocation();
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const { hasPermission, logout, user } = useAuth();
-  const { language, toggleLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
   const navItems = [
@@ -237,9 +257,29 @@ function MobileNav() {
         </div>
 
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={toggleLanguage}>
-            <Globe className="h-5 w-5" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Globe className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => setLanguage('en')}
+                className={language === 'en' ? 'bg-accent' : ''}
+              >
+                <span className="mr-2 font-bold text-xs">EN</span>
+                English
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setLanguage('vi')}
+                className={language === 'vi' ? 'bg-accent' : ''}
+              >
+                <span className="mr-2 font-bold text-xs">VI</span>
+                Tiếng Việt
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button variant="ghost" size="icon" onClick={toggleTheme}>
             {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
           </Button>

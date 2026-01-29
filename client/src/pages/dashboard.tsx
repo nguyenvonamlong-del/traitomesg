@@ -201,7 +201,7 @@ export default function DashboardPage() {
   };
 
   const copyTableData = () => {
-    const headers = ['Pond', 'DOC', 'Size', 'ADG', 'Feed', 'Feeds', 'Mortality', 'DO', 'Temp', 'pH'];
+    const headers = ['Pond', 'DOC', 'Size', 'ADG', 'Feed', 'Feeds', 'Mortality', 'DO', 'Temp', 'pH', 'Treatments', 'Supplements'];
     const rows = sortedReports.map((r) =>
       [
         r.pondId,
@@ -214,6 +214,8 @@ export default function DashboardPage() {
         r.dissolvedOxygen.toFixed(1),
         r.temperature.toFixed(1),
         r.pH.toFixed(2),
+        r.treatments?.length || 0,
+        r.supplements?.length || 0,
       ].join('\t')
     );
     const text = [headers.join('\t'), ...rows].join('\n');
@@ -396,7 +398,14 @@ export default function DashboardPage() {
                       </div>
                       <p className="text-sm mt-2">{alert.message}</p>
                       <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
-                        <span>{alert.status}</span>
+                        <div className="flex items-center gap-2">
+                          <span>{alert.status}</span>
+                          {alert.assignedTo && (
+                            <span className="text-muted-foreground">
+                              {language === 'en' ? 'Assigned:' : 'Giao:'} {alert.assignedTo}
+                            </span>
+                          )}
+                        </div>
                         <span>{new Date(alert.createdAt).toLocaleString()}</span>
                       </div>
                     </div>
@@ -666,7 +675,7 @@ export default function DashboardPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {['pondId', 'doc', 'sizeG', 'adgGPerDay', 'foodAmount', 'numberOfFeed', 'mortalityKg', 'dissolvedOxygen', 'temperature', 'pH'].map((key) => (
+                    {['pondId', 'doc', 'sizeG', 'adgGPerDay', 'foodAmount', 'numberOfFeed', 'mortalityKg', 'dissolvedOxygen', 'temperature', 'pH', 'treatments', 'supplements'].map((key) => (
                       <TableHead
                         key={key}
                         className="cursor-pointer hover:bg-muted/50"
@@ -682,7 +691,9 @@ export default function DashboardPage() {
                            key === 'mortalityKg' ? 'Mortality' :
                            key === 'dissolvedOxygen' ? 'DO' :
                            key === 'temperature' ? 'Temp' :
-                           'pH'}
+                           key === 'pH' ? 'pH' :
+                           key === 'treatments' ? (language === 'en' ? 'Treat.' : 'Đ.Trị') :
+                           (language === 'en' ? 'Suppl.' : 'B.Sung')}
                           {sortConfig?.key === key && (
                             <span className="text-xs">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
                           )}
@@ -706,6 +717,22 @@ export default function DashboardPage() {
                       <TableCell>{report.dissolvedOxygen.toFixed(1)}</TableCell>
                       <TableCell>{report.temperature.toFixed(1)}</TableCell>
                       <TableCell>{report.pH.toFixed(2)}</TableCell>
+                      <TableCell>
+                        {report.treatments?.length ? (
+                          <Badge variant="outline" className="text-xs">
+                            <Pill className="h-3 w-3 mr-1" />
+                            {report.treatments.length}
+                          </Badge>
+                        ) : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {report.supplements?.length ? (
+                          <Badge variant="outline" className="text-xs">
+                            <Sparkles className="h-3 w-3 mr-1" />
+                            {report.supplements.length}
+                          </Badge>
+                        ) : '-'}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

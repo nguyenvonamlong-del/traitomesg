@@ -182,13 +182,75 @@ export function FarmChatbot() {
     };
 
     setMessages((prev) => [...prev, userMessage]);
+    const userInput = input;
     setInput('');
     setIsTyping(true);
 
-    // Simulate typing delay
-    await new Promise((resolve) => setTimeout(resolve, 800 + Math.random() * 500));
+    // Try AI-powered response first for complex queries
+    const shouldUseAI = userInput.length > 30 || 
+      userInput.includes('?') || 
+      userInput.toLowerCase().includes('why') ||
+      userInput.toLowerCase().includes('how') ||
+      userInput.toLowerCase().includes('explain') ||
+      userInput.toLowerCase().includes('recommend') ||
+      userInput.toLowerCase().includes('tại sao') ||
+      userInput.toLowerCase().includes('giải thích');
 
-    const response = generateResponse(input);
+    if (shouldUseAI) {
+      try {
+        const response = await fetch('/api/chat/message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: userInput }),
+        });
+
+        if (response.ok && response.body) {
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let aiContent = '';
+          const assistantId = `msg-${Date.now()}-ai`;
+          
+          setMessages((prev) => [...prev, {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            timestamp: new Date().toISOString(),
+          }]);
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            
+            const chunk = decoder.decode(value, { stream: true });
+            const lines = chunk.split('\n');
+            
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  if (data.content) {
+                    aiContent += data.content;
+                    setMessages((prev) => prev.map((m) =>
+                      m.id === assistantId ? { ...m, content: aiContent } : m
+                    ));
+                  }
+                } catch { /* ignore parse errors */ }
+              }
+            }
+          }
+          
+          setIsTyping(false);
+          return;
+        }
+      } catch (error) {
+        console.log('AI unavailable, falling back to local response');
+      }
+    }
+
+    // Fallback to local response
+    await new Promise((resolve) => setTimeout(resolve, 300 + Math.random() * 300));
+
+    const response = generateResponse(userInput);
     const assistantMessage: ChatMessage = {
       id: `msg-${Date.now()}-response`,
       role: 'assistant',

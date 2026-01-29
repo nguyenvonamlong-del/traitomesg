@@ -51,6 +51,13 @@ export interface SensorReading {
   timestamp: string;
 }
 
+// Attachment interface
+export interface Attachment {
+  name: string;
+  url: string;
+  type: 'image' | 'video';
+}
+
 // Daily report data
 export interface DailyReportData {
   id: string;
@@ -72,6 +79,7 @@ export interface DailyReportData {
   treatments: Treatment[];
   supplements: Supplement[];
   diagnoses: ReportDiagnosis[];
+  attachments?: Attachment[];
   observations?: string;
   submittedBy: string;
   submittedAt: string;
@@ -245,6 +253,12 @@ export const supplementInputSchema = z.object({
   notes: z.string().optional(),
 });
 
+export const attachmentSchema = z.object({
+  name: z.string(),
+  url: z.string(),
+  type: z.enum(['image', 'video']),
+});
+
 export const dailyReportSchema = z.object({
   pondId: z.string().min(1, "Pond is required"),
   date: z.string().min(1, "Date is required"),
@@ -265,6 +279,7 @@ export const dailyReportSchema = z.object({
   treatments: z.array(treatmentInputSchema).optional(),
   supplements: z.array(supplementInputSchema).optional(),
   diagnoses: z.array(reportDiagnosisSchema).optional(),
+  attachments: z.array(attachmentSchema).optional(),
 });
 
 export type DailyReportInput = z.infer<typeof dailyReportSchema>;
