@@ -345,28 +345,30 @@ export function MainLayout({ children }: MainLayoutProps) {
 
   return (
     <>
-      {/* Desktop Layout */}
-      <div className="hidden md:block h-screen">
-        <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-          <div className="flex h-screen w-full">
-            <SidebarNav />
-            <div className="flex flex-1 flex-col overflow-hidden">
-              <Header />
-              <main className="flex-1 overflow-auto bg-background p-6">
-                {children}
-              </main>
+      <div className="h-screen overflow-hidden">
+        {/* Desktop Layout */}
+        <div className="hidden md:flex h-full">
+          <SidebarProvider style={sidebarStyle as React.CSSProperties}>
+            <div className="flex h-full w-full">
+              <SidebarNav />
+              <div className="flex flex-1 flex-col overflow-hidden">
+                <Header />
+                <main className="flex-1 overflow-auto bg-background p-6">
+                  {children}
+                </main>
+              </div>
             </div>
-          </div>
-        </SidebarProvider>
+          </SidebarProvider>
+        </div>
+
+        {/* Mobile Layout */}
+        <div className="md:hidden flex flex-col h-full overflow-hidden">
+          <MobileNav />
+          <main className="flex-1 overflow-auto bg-background p-4 pb-20">{children}</main>
+        </div>
       </div>
 
-      {/* Mobile Layout */}
-      <div className="md:hidden min-h-screen">
-        <MobileNav />
-        <main className="bg-background p-4 pb-20">{children}</main>
-      </div>
-
-      {/* Chatbot - visible on both layouts */}
+      {/* Chatbot - outside overflow container for proper fixed positioning */}
       <FarmChatbot />
     </>
   );
