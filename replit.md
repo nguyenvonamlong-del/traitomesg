@@ -61,6 +61,26 @@ Preferred communication style: Simple, everyday language.
 3. **Bilingual Support**: All UI text uses translation keys via `useLanguage()` context, supporting English and Vietnamese
 4. **Component Library**: Uses shadcn/ui for consistent, accessible, and customizable UI components
 
+## Recent Changes (January 2026)
+
+### Pond CRUD Operations
+- Admin and Manager roles can create new ponds with duplicate ID checking
+- Edit pond ID, name, status, and shrimp type via modal interface
+- Activate/deactivate ponds (inactive ponds shown with reduced opacity)
+- Server-side role enforcement on POST/PATCH /api/ponds endpoints
+
+### Enhanced Daily Report
+- **Health Status Section**: Dropdown with Good/Observing/Bad options, Mortality field moved here
+- **Feed Type Dropdown**: Populated from /api/catalogs/feed-types
+- **Diagnoses Section**: Add multiple diseases with type, severity (LOW/MEDIUM/HIGH), and notes
+- **Treatments & Supplements**: Persisted with full data structures
+
+### Advanced Trending Analysis (Dashboard)
+- 4-column grid layout for selectors: Ponds, Metrics, Diagnoses, Treatments & Supplements
+- Full-width Recharts LineChart with increased height (h-80)
+- Diagnosis event markers overlaid using ReferenceLine with severity color coding
+- Legend showing selected diagnosis events
+
 ## External Dependencies
 
 ### Database
