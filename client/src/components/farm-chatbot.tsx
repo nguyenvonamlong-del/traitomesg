@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { MessageCircle, X, Minimize2, Send, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,10 +6,11 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
+import { useChatbot } from '@/contexts/chatbot-context';
 import type { ChatMessage } from '@shared/schema';
 
 export function FarmChatbot() {
-  const [isOpen, setIsOpen] = useState(false);
+  const { isOpen, setIsOpen } = useChatbot();
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -271,16 +272,7 @@ export function FarmChatbot() {
   };
 
   if (!isOpen) {
-    return (
-      <Button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 left-6 z-50 h-14 w-14 rounded-full shadow-lg gradient-bg border-0"
-        size="icon"
-        data-testid="button-chatbot-open"
-      >
-        <MessageCircle className="h-6 w-6" />
-      </Button>
-    );
+    return null;
   }
 
   if (isMinimized) {

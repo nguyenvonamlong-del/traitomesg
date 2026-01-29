@@ -15,6 +15,7 @@ import {
   Sun,
   Moon,
   Globe,
+  MessageCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -41,6 +42,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { useLanguage } from '@/contexts/language-context';
 import { useTheme } from '@/contexts/theme-context';
+import { useChatbot } from '@/contexts/chatbot-context';
 import { FarmChatbot } from '@/components/farm-chatbot';
 
 interface MainLayoutProps {
@@ -131,6 +133,7 @@ function Header() {
   const { user } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { toggleChatbot } = useChatbot();
 
   return (
     <header className="flex h-14 items-center justify-between gap-4 border-b bg-card px-4">
@@ -167,6 +170,16 @@ function Header() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleChatbot}
+          data-testid="button-chatbot-toggle"
+        >
+          <MessageCircle className="h-5 w-5" />
+          <span className="sr-only">Toggle chatbot</span>
+        </Button>
 
         <Button
           variant="ghost"

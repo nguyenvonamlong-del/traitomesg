@@ -7,6 +7,7 @@ import { LanguageProvider } from "@/contexts/language-context";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { AppDataProvider } from "@/contexts/app-data-context";
+import { ChatbotProvider } from "@/contexts/chatbot-context";
 import { MainLayout } from "@/components/layouts/main-layout";
 import LoginPage from "@/pages/login";
 import DashboardPage from "@/pages/dashboard";
@@ -137,10 +138,12 @@ function App() {
         <LanguageProvider>
           <AuthProvider>
             <AppDataProvider>
-              <TooltipProvider>
-                <AppRoutes />
-                <Toaster />
-              </TooltipProvider>
+              <ChatbotProvider>
+                <TooltipProvider>
+                  <AppRoutes />
+                  <Toaster />
+                </TooltipProvider>
+              </ChatbotProvider>
             </AppDataProvider>
           </AuthProvider>
         </LanguageProvider>
