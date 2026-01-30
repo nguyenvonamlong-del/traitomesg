@@ -164,22 +164,17 @@ export function FarmChatbot() {
 
     // Biomass query (general or specific pond)
     if (lowerMessage.includes('biomass') || lowerMessage.includes('sinh khối') || lowerMessage.includes('net biomass')) {
-      // Helper function to calculate biomass safely
-      const calculateBiomass = (pond: typeof ponds[0], pondReports: typeof dailyReports) => {
-        if (pondReports.length === 0) return { biomass: 0, valid: false };
+      // Helper function to calculate biomass - matches dashboard Feed & Mortality Summary formula
+      // Net Biomass = (Food Amount × Number of Feeds) - Mortality
+      const calculateBiomass = (pondReports: typeof dailyReports) => {
+        if (pondReports.length === 0) return { biomass: 0, valid: false, totalFood: 0, totalMortality: 0, latestReport: null };
         
         const latestReport = pondReports.reduce((latest, r) => r.doc > latest.doc ? r : latest, pondReports[0]);
-        if (!latestReport.sizeG || latestReport.sizeG <= 0) return { biomass: 0, valid: false };
-        
+        const totalFood = pondReports.reduce((sum, r) => sum + (r.foodAmount * r.numberOfFeed), 0);
         const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
-        const totalFeed = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
-        const stockingDensity = pond.sizeM2 * 100; // ~100 shrimp per m2
-        const mortalityCount = totalMortality * 1000 / latestReport.sizeG;
-        const estimatedSurvival = Math.max(0, stockingDensity - mortalityCount);
-        const netBiomass = Math.max(0, estimatedSurvival * latestReport.sizeG / 1000);
-        const fcr = netBiomass > 0 ? totalFeed / netBiomass : 0;
+        const netBiomass = totalFood - totalMortality;
         
-        return { biomass: netBiomass, fcr, totalFeed, totalMortality, latestReport, valid: true };
+        return { biomass: netBiomass, totalFood, totalMortality, latestReport, valid: true };
       };
 
       // Check if asking about specific pond
@@ -188,24 +183,6 @@ export function FarmChatbot() {
         const pondId = biomassMatch[1].toUpperCase();
         const pond = ponds.find(p => p.pondId === pondId);
         const pondReports = dailyReports.filter(r => r.pondId === pondId);
-        
-        // Debug logging - detailed report data
-        console.log(`Chatbot biomass query for ${pondId}:`, {
-          pondFound: !!pond,
-          pondSizeM2: pond?.sizeM2,
-          reportsCount: pondReports.length,
-          totalPonds: ponds.length,
-          totalReports: dailyReports.length,
-          pondIds: ponds.map(p => p.pondId),
-          reportDetails: pondReports.map(r => ({
-            date: r.date,
-            doc: r.doc,
-            sizeG: r.sizeG,
-            sizeGType: typeof r.sizeG,
-            foodAmount: r.foodAmount,
-            mortalityKg: r.mortalityKg,
-          })),
-        });
         
         if (!pond) {
           return {
@@ -218,12 +195,12 @@ export function FarmChatbot() {
           };
         }
         
-        const result = calculateBiomass(pond, pondReports);
+        const result = calculateBiomass(pondReports);
         if (result.valid && result.latestReport) {
           return {
             content: language === 'en'
-              ? `Biomass Report for Pond ${pondId}:\n\n- Current DOC: ${result.latestReport.doc} days\n- Average Size: ${result.latestReport.sizeG.toFixed(1)}g\n- Net Biomass (est.): ${result.biomass.toFixed(1)} kg\n- Total Feed: ${result.totalFeed.toFixed(1)} kg\n- Total Mortality: ${result.totalMortality.toFixed(2)} kg\n- FCR: ${result.fcr.toFixed(2)}`
-              : `Báo cáo sinh khối Ao ${pondId}:\n\n- DOC hiện tại: ${result.latestReport.doc} ngày\n- Kích cỡ TB: ${result.latestReport.sizeG.toFixed(1)}g\n- Sinh khối ước tính: ${result.biomass.toFixed(1)} kg\n- Tổng thức ăn: ${result.totalFeed.toFixed(1)} kg\n- Tổng hao hụt: ${result.totalMortality.toFixed(2)} kg\n- FCR: ${result.fcr.toFixed(2)}`,
+              ? `Biomass Report for Pond ${pondId}:\n\n- Current DOC: ${result.latestReport.doc} days\n- Net Biomass: ${result.biomass.toFixed(1)} kg\n- Total Food Fed: ${result.totalFood.toFixed(1)} kg\n- Total Mortality: ${result.totalMortality.toFixed(2)} kg`
+              : `Báo cáo sinh khối Ao ${pondId}:\n\n- DOC hiện tại: ${result.latestReport.doc} ngày\n- Sinh khối ròng: ${result.biomass.toFixed(1)} kg\n- Tổng thức ăn: ${result.totalFood.toFixed(1)} kg\n- Tổng hao hụt: ${result.totalMortality.toFixed(2)} kg`,
             suggestions: language === 'en'
               ? ['Compare ponds', 'Feed efficiency', 'Growth trend']
               : ['So sánh ao', 'Hiệu quả thức ăn', 'Xu hướng tăng trưởng'],
@@ -231,8 +208,8 @@ export function FarmChatbot() {
         } else {
           return {
             content: language === 'en'
-              ? `Pond ${pondId} found but no valid daily report data available yet (${pondReports.length} reports). Please submit daily reports with shrimp size data to calculate biomass.`
-              : `Tìm thấy Ao ${pondId} nhưng chưa có dữ liệu báo cáo hợp lệ (${pondReports.length} báo cáo). Vui lòng gửi báo cáo hàng ngày với dữ liệu kích cỡ tôm để tính sinh khối.`,
+              ? `Pond ${pondId} found but no daily reports available yet. Please submit daily reports to calculate biomass.`
+              : `Tìm thấy Ao ${pondId} nhưng chưa có báo cáo hàng ngày. Vui lòng gửi báo cáo để tính sinh khối.`,
             suggestions: language === 'en'
               ? ['Add daily report', 'View pond details', 'Farm summary']
               : ['Thêm báo cáo', 'Chi tiết ao', 'Tóm tắt'],
@@ -243,9 +220,9 @@ export function FarmChatbot() {
       // General biomass across all ponds
       const biomassByPond = ponds.map(pond => {
         const pondReports = dailyReports.filter(r => r.pondId === pond.pondId);
-        const result = calculateBiomass(pond, pondReports);
-        return { pondId: pond.pondId, biomass: result.biomass };
-      }).filter(p => p.biomass > 0);
+        const result = calculateBiomass(pondReports);
+        return { pondId: pond.pondId, biomass: result.biomass, valid: result.valid };
+      }).filter(p => p.valid && p.biomass !== 0);
       
       if (biomassByPond.length === 0) {
         return {

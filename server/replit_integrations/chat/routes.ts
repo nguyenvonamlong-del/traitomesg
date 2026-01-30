@@ -9,31 +9,18 @@ const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-function calculateBiomass(pondReports: DailyReportData[]): { biomass: number; fcr: number; totalFeed: number; totalMortality: number } {
+// Calculate biomass using the same formula as the dashboard Feed & Mortality Summary
+// Net Biomass = (Food Amount × Number of Feeds) - Mortality
+function calculateBiomass(pondReports: DailyReportData[]): { biomass: number; totalFood: number; totalMortality: number } {
   if (pondReports.length === 0) {
-    return { biomass: 0, fcr: 0, totalFeed: 0, totalMortality: 0 };
+    return { biomass: 0, totalFood: 0, totalMortality: 0 };
   }
 
-  const sortedReports = [...pondReports].sort((a, b) => 
-    new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-  const latestReport = sortedReports[0];
-
-  if (!latestReport.sizeG || latestReport.sizeG <= 0) {
-    return { biomass: 0, fcr: 0, totalFeed: 0, totalMortality: 0 };
-  }
-
-  const totalFeed = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
+  const totalFood = pondReports.reduce((sum, r) => sum + (r.foodAmount * r.numberOfFeed), 0);
   const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
-  
-  // Estimate initial population based on typical stocking density
-  const estimatedInitialPopulation = 100000; // Adjust as needed
-  const mortalityCount = totalMortality * 1000 / Math.max(latestReport.sizeG, 1);
-  const estimatedSurvival = Math.max(0, estimatedInitialPopulation - mortalityCount);
-  const netBiomass = Math.max(0, estimatedSurvival * latestReport.sizeG / 1000);
-  const fcr = netBiomass > 0 ? totalFeed / netBiomass : 0;
+  const netBiomass = totalFood - totalMortality;
 
-  return { biomass: netBiomass, fcr, totalFeed, totalMortality };
+  return { biomass: netBiomass, totalFood, totalMortality };
 }
 
 async function getFarmDataContext(): Promise<string> {
@@ -60,8 +47,8 @@ async function getFarmDataContext(): Promise<string> {
       let summary = `Pond ${pond.pondId} (Zone: ${pond.groupZone}): Status=${pond.status}, Shrimp Type=${pond.shrimpType || 'N/A'}, Active=${pond.isActive}`;
       
       if (latestReport) {
-        summary += `, Latest Report (${latestReport.date}): DOC=${latestReport.doc}, Size=${latestReport.sizeG.toFixed(1)}g, ADG=${latestReport.adgGPerDay.toFixed(2)}g/day, Feed=${latestReport.foodAmount}kg, Temperature=${latestReport.temperature}°C, pH=${latestReport.pH}, DO=${latestReport.dissolvedOxygen}mg/L, Daily Mortality=${latestReport.mortalityKg}kg`;
-        summary += `, Calculated Biomass=${biomassData.biomass.toFixed(1)}kg, Total Feed=${biomassData.totalFeed.toFixed(1)}kg, Total Mortality=${biomassData.totalMortality.toFixed(2)}kg, FCR=${biomassData.fcr.toFixed(2)}`;
+        summary += `, Latest Report (${latestReport.date}): DOC=${latestReport.doc}, Size=${latestReport.sizeG?.toFixed(1) || 'N/A'}g, ADG=${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/day, Feed=${latestReport.foodAmount}kg, Temperature=${latestReport.temperature}°C, pH=${latestReport.pH}, DO=${latestReport.dissolvedOxygen}mg/L, Daily Mortality=${latestReport.mortalityKg}kg`;
+        summary += `, Net Biomass=${biomassData.biomass.toFixed(1)}kg, Total Food Fed=${biomassData.totalFood.toFixed(1)}kg, Total Mortality=${biomassData.totalMortality.toFixed(2)}kg`;
         if (latestReport.healthStatus) {
           summary += `, Health=${latestReport.healthStatus}`;
         }
@@ -114,13 +101,12 @@ You have access to real-time farm data that will be provided with each conversat
 Key metrics to understand:
 - DOC (Days of Culture): Days since shrimp were stocked
 - ADG (Average Daily Growth): Growth rate in grams per day
-- Biomass: Total estimated weight of shrimp in kg (calculated from shrimp size, survival rate, and mortality)
+- Net Biomass: Calculated as (Total Food Fed) - (Total Mortality) in kg
 - DO (Dissolved Oxygen): Should be above 4 mg/L
 - pH: Ideal range is 7.5-8.5
 - Temperature: Optimal is 28-32°C for most shrimp species
-- FCR (Feed Conversion Ratio): Total feed used / biomass produced - lower is better
 
-When asked about biomass for a specific pond, provide the calculated biomass from the farm data. The biomass is estimated based on shrimp size (sizeG), estimated survival rate, and accumulated mortality.
+When asked about biomass for a specific pond, provide the Net Biomass from the farm data. Net Biomass = (Food Amount × Number of Feeds) - Total Mortality.
 
 Always provide practical, actionable advice. If data is missing, acknowledge it and suggest what data should be collected.`;
 
