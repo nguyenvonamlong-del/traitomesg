@@ -973,7 +973,14 @@ export default function DailyReportPage() {
                             contentType: file.type,
                           }),
                         });
+                        if (!response.ok) {
+                          const errorData = await response.json().catch(() => ({}));
+                          throw new Error(errorData.error || 'Failed to get upload URL');
+                        }
                         const data = await response.json();
+                        if (!data.uploadURL) {
+                          throw new Error('Upload URL not returned from server');
+                        }
                         return {
                           method: 'PUT' as const,
                           url: data.uploadURL,

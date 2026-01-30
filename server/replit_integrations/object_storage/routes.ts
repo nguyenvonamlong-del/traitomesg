@@ -46,6 +46,13 @@ export function registerObjectStorageRoutes(app: Express): void {
       }
 
       const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      
+      if (!uploadURL) {
+        console.error("Upload URL is undefined - object storage may not be configured");
+        return res.status(500).json({ 
+          error: "Object storage not properly configured. Please check Object Storage setup." 
+        });
+      }
 
       // Extract object path from the presigned URL for later reference
       const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
@@ -58,7 +65,8 @@ export function registerObjectStorageRoutes(app: Express): void {
       });
     } catch (error) {
       console.error("Error generating upload URL:", error);
-      res.status(500).json({ error: "Failed to generate upload URL" });
+      const errorMessage = error instanceof Error ? error.message : "Failed to generate upload URL";
+      res.status(500).json({ error: errorMessage });
     }
   });
 
