@@ -263,19 +263,10 @@ export function FarmChatbot() {
           ? pondReports.reduce((latest, r) => r.doc > latest.doc ? r : latest, pondReports[0])
           : null;
         
-        const totalFeed = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
+        // Use same formula as dashboard: Net Biomass = (Food Amount × Number of Feeds) - Mortality
+        const totalFood = pondReports.reduce((sum, r) => sum + (r.foodAmount * r.numberOfFeed), 0);
         const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
-        
-        // Net biomass calculation with safety guards
-        let netBiomass = 0;
-        let fcr = 0;
-        if (latestReport && latestReport.sizeG > 0) {
-          const stockingDensity = pond.sizeM2 * 100;
-          const mortalityCount = totalMortality * 1000 / latestReport.sizeG;
-          const estimatedSurvival = Math.max(0, stockingDensity - mortalityCount);
-          netBiomass = Math.max(0, estimatedSurvival * latestReport.sizeG / 1000);
-          fcr = netBiomass > 0 ? totalFeed / netBiomass : 0;
-        }
+        const netBiomass = totalFood - totalMortality;
         
         let content = language === 'en'
           ? `Pond ${pondId} Summary:\n\n**Status & Environment:**\n- Status: ${pond.status}\n- Shrimp Type: ${pond.shrimpType}\n- Pond Size: ${pond.sizeM2} m2`
@@ -287,10 +278,10 @@ export function FarmChatbot() {
             : `\n- Nhiệt độ: ${sensor.temperature.toFixed(1)}°C\n- DO: ${sensor.dissolvedOxygen.toFixed(1)} mg/L\n- pH: ${sensor.pH.toFixed(2)}`;
         }
         
-        if (latestReport && latestReport.sizeG > 0) {
+        if (latestReport) {
           content += language === 'en'
-            ? `\n\n**Feed & Mortality Summary:**\n- Current DOC: ${latestReport.doc} days\n- Current Size: ${latestReport.sizeG.toFixed(1)}g\n- ADG: ${latestReport.adgGPerDay.toFixed(2)}g/day\n- Total Feed Used: ${totalFeed.toFixed(1)} kg\n- Total Mortality: ${totalMortality.toFixed(2)} kg\n- Net Biomass (est.): ${netBiomass.toFixed(1)} kg\n- FCR: ${fcr.toFixed(2)}`
-            : `\n\n**Thức ăn & Hao hụt:**\n- DOC hiện tại: ${latestReport.doc} ngày\n- Kích cỡ: ${latestReport.sizeG.toFixed(1)}g\n- ADG: ${latestReport.adgGPerDay.toFixed(2)}g/ngày\n- Tổng thức ăn: ${totalFeed.toFixed(1)} kg\n- Tổng hao hụt: ${totalMortality.toFixed(2)} kg\n- Sinh khối ước tính: ${netBiomass.toFixed(1)} kg\n- FCR: ${fcr.toFixed(2)}`;
+            ? `\n\n**Feed & Mortality Summary:**\n- Current DOC: ${latestReport.doc} days\n- Current Size: ${latestReport.sizeG?.toFixed(1) || 'N/A'}g\n- ADG: ${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/day\n- Total Food Fed: ${totalFood.toFixed(1)} kg\n- Total Mortality: ${totalMortality.toFixed(2)} kg\n- Net Biomass: ${netBiomass.toFixed(1)} kg`
+            : `\n\n**Thức ăn & Hao hụt:**\n- DOC hiện tại: ${latestReport.doc} ngày\n- Kích cỡ: ${latestReport.sizeG?.toFixed(1) || 'N/A'}g\n- ADG: ${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/ngày\n- Tổng thức ăn: ${totalFood.toFixed(1)} kg\n- Tổng hao hụt: ${totalMortality.toFixed(2)} kg\n- Sinh khối ròng: ${netBiomass.toFixed(1)} kg`;
         } else {
           content += language === 'en'
             ? '\n\n*No daily reports available for this pond yet.*'
