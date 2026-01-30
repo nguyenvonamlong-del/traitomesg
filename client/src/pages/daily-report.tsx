@@ -26,7 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
 import { useAuth } from '@/contexts/auth-context';
-import { apiRequest, queryClient } from '@/lib/queryClient';
+import { apiRequest, queryClient, getSessionId } from '@/lib/queryClient';
 import { dailyReportSchema, type HealthStatus, type DiagnosisSeverity, type Attachment } from '@shared/schema';
 import { z } from 'zod';
 
@@ -964,10 +964,14 @@ export default function DailyReportPage() {
                       maxNumberOfFiles={5}
                       maxFileSize={52428800}
                       onGetUploadParameters={async (file) => {
+                        const sessionId = getSessionId();
+                        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                        if (sessionId) {
+                          headers['x-session-id'] = sessionId;
+                        }
                         const response = await fetch('/api/uploads/request-url', {
                           method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          credentials: 'include',
+                          headers,
                           body: JSON.stringify({
                             name: file.name,
                             size: file.size,
