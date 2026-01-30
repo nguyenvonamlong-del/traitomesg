@@ -967,6 +967,7 @@ export default function DailyReportPage() {
                         const response = await fetch('/api/uploads/request-url', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
+                          credentials: 'include',
                           body: JSON.stringify({
                             name: file.name,
                             size: file.size,
