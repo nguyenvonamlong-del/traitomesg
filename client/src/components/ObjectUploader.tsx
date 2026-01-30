@@ -8,6 +8,13 @@ import "@uppy/dashboard/css/style.min.css";
 import AwsS3 from "@uppy/aws-s3";
 import { Button } from "@/components/ui/button";
 
+interface UploadResponse {
+  method: "PUT";
+  url: string;
+  headers?: Record<string, string>;
+  objectPath?: string;
+}
+
 interface ObjectUploaderProps {
   maxNumberOfFiles?: number;
   maxFileSize?: number;
@@ -15,16 +22,14 @@ interface ObjectUploaderProps {
    * Function to get upload parameters for each file.
    * IMPORTANT: This receives the file object - use file.name, file.size, file.type
    * to request per-file presigned URLs from your backend.
+   * Returns method, url, headers, and optionally objectPath for file retrieval.
    */
   onGetUploadParameters: (
     file: UppyFile<Record<string, unknown>, Record<string, unknown>>
-  ) => Promise<{
-    method: "PUT";
-    url: string;
-    headers?: Record<string, string>;
-  }>;
+  ) => Promise<UploadResponse>;
   onComplete?: (
-    result: UploadResult<Record<string, unknown>, Record<string, unknown>>
+    result: UploadResult<Record<string, unknown>, Record<string, unknown>>,
+    filePathMap: Map<string, string>
   ) => void;
   buttonClassName?: string;
   children: ReactNode;
@@ -68,6 +73,7 @@ export function ObjectUploader({
   children,
 }: ObjectUploaderProps) {
   const [showModal, setShowModal] = useState(false);
+  const [filePathMap] = useState(() => new Map<string, string>());
   const [uppy] = useState(() =>
     new Uppy({
       restrictions: {
@@ -78,16 +84,26 @@ export function ObjectUploader({
     })
       .use(AwsS3, {
         shouldUseMultipart: false,
-        getUploadParameters: onGetUploadParameters,
+        getUploadParameters: async (file) => {
+          const response = await onGetUploadParameters(file);
+          if (response.objectPath) {
+            filePathMap.set(file.id, response.objectPath);
+          }
+          return {
+            method: response.method,
+            url: response.url,
+            headers: response.headers,
+          };
+        },
       })
       .on("complete", (result) => {
-        onComplete?.(result);
+        onComplete?.(result, filePathMap);
       })
   );
 
   return (
     <div>
-      <Button onClick={() => setShowModal(true)} className={buttonClassName}>
+      <Button type="button" onClick={() => setShowModal(true)} className={buttonClassName}>
         {children}
       </Button>
 

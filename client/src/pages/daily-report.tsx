@@ -990,13 +990,14 @@ export default function DailyReportPage() {
                           method: 'PUT' as const,
                           url: data.uploadURL,
                           headers: { 'Content-Type': file.type || 'application/octet-stream' },
+                          objectPath: data.objectPath,
                         };
                       }}
-                      onComplete={(result) => {
+                      onComplete={(result, filePathMap) => {
                         const successful = result.successful || [];
                         const newAttachments: Attachment[] = successful.map((file) => ({
                           name: file.name || 'Unknown',
-                          url: `/objects/uploads/${file.id}`,
+                          url: filePathMap.get(file.id) || `/objects/uploads/${file.id}`,
                           type: file.type?.startsWith('video/') ? 'video' : 'image',
                         }));
                         setAttachments((prev) => [...prev, ...newAttachments]);
