@@ -189,13 +189,22 @@ export function FarmChatbot() {
         const pond = ponds.find(p => p.pondId === pondId);
         const pondReports = dailyReports.filter(r => r.pondId === pondId);
         
-        // Debug logging
+        // Debug logging - detailed report data
         console.log(`Chatbot biomass query for ${pondId}:`, {
           pondFound: !!pond,
+          pondSizeM2: pond?.sizeM2,
           reportsCount: pondReports.length,
           totalPonds: ponds.length,
           totalReports: dailyReports.length,
           pondIds: ponds.map(p => p.pondId),
+          reportDetails: pondReports.map(r => ({
+            date: r.date,
+            doc: r.doc,
+            sizeG: r.sizeG,
+            sizeGType: typeof r.sizeG,
+            foodAmount: r.foodAmount,
+            mortalityKg: r.mortalityKg,
+          })),
         });
         
         if (!pond) {
