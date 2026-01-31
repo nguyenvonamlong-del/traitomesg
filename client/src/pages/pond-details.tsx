@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useRoute, Link } from 'wouter';
-import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Scissors, Loader2, CheckCircle2, Copy, Share2, Fish, Sparkles } from 'lucide-react';
+import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Loader2, CheckCircle2, Copy, Share2, Sparkles } from 'lucide-react';
+import { ShrimpIcon, FishNetIcon } from '@/components/custom-icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -406,7 +407,7 @@ export default function PondDetailsPage() {
             onClick={() => setHarvestModalOpen(true)}
             data-testid="button-harvest"
           >
-            <Scissors className="h-4 w-4 mr-2" />
+            <FishNetIcon className="h-4 w-4 mr-2" />
             {language === 'en' ? 'Harvest' : 'Thu hoạch'}
           </Button>
           <Button asChild className="gradient-bg border-0">
@@ -1016,7 +1017,7 @@ export default function PondDetailsPage() {
                           <TableCell>
                             {harvestedAmount > 0 ? (
                               <Badge variant="secondary" className="text-xs">
-                                <Fish className="h-3 w-3 mr-1" />
+                                <ShrimpIcon className="h-3 w-3 mr-1" />
                                 {harvestedAmount.toFixed(1)}
                               </Badge>
                             ) : '-'}
@@ -1145,7 +1146,7 @@ export default function PondDetailsPage() {
                   <TableCell>
                     {pondSummaryTotals.totalHarvested > 0 ? (
                       <Badge variant="secondary" className="text-xs">
-                        <Fish className="h-3 w-3 mr-1" />
+                        <ShrimpIcon className="h-3 w-3 mr-1" />
                         {pondSummaryTotals.totalHarvested.toFixed(1)} kg
                       </Badge>
                     ) : '-'}

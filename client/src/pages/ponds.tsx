@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react';
 import { Link } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Search, Waves, Thermometer, Droplets, Activity, ArrowRightLeft, Eye, Plus, Edit, Power, PowerOff, Scissors, Loader2, CheckCircle2, Copy, ExternalLink } from 'lucide-react';
+import { Search, Waves, Thermometer, Droplets, Activity, ArrowRightLeft, Eye, Plus, Edit, Power, PowerOff, Loader2, CheckCircle2, Copy, ExternalLink } from 'lucide-react';
+import { FishNetIcon } from '@/components/custom-icons';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -379,7 +380,7 @@ export default function PondsPage() {
             }}
             data-testid="button-harvest-header"
           >
-            <Scissors className="h-4 w-4 mr-2" />
+            <FishNetIcon className="h-4 w-4 mr-2" />
             {language === 'en' ? 'Harvest' : 'Thu hoạch'}
           </Button>
         </div>
@@ -493,7 +494,7 @@ export default function PondsPage() {
                           data-testid={`button-harvest-${pond.pondId}`}
                           title={language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}
                         >
-                          <Scissors className="h-4 w-4 text-orange-500" />
+                          <FishNetIcon className="h-4 w-4 text-orange-500" />
                         </Button>
                       )}
                       {canManagePonds && (

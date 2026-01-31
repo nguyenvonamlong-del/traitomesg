@@ -13,10 +13,10 @@ import {
   FlaskConical,
   Image as ImageIcon,
   Video,
-  Fish,
   Utensils,
   AlertTriangle
 } from "lucide-react";
+import { ShrimpIcon } from '@/components/custom-icons';
 import { format } from "date-fns";
 
 interface HarvestMedia {
@@ -186,7 +186,7 @@ export default function PublicHarvestPage() {
         <Card>
           <CardHeader className="text-center pb-4">
             <div className="flex items-center justify-center gap-2 mb-2">
-              <Fish className="h-8 w-8 text-primary" />
+              <ShrimpIcon className="h-8 w-8 text-primary" />
             </div>
             <CardTitle className="text-2xl md:text-3xl">
               Harvest Summary

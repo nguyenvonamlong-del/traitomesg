@@ -18,8 +18,8 @@ import {
   User,
   ArrowRight,
   Calendar,
-  Fish,
 } from 'lucide-react';
+import { ShrimpIcon } from '@/components/custom-icons';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1092,7 +1092,7 @@ export default function DashboardPage() {
                         <TableCell>
                           {harvestedAmount > 0 ? (
                             <Badge variant="secondary" className="text-xs">
-                              <Fish className="h-3 w-3 mr-1" />
+                              <ShrimpIcon className="h-3 w-3 mr-1" />
                               {harvestedAmount.toFixed(1)}
                             </Badge>
                           ) : '-'}
@@ -1223,7 +1223,7 @@ export default function DashboardPage() {
                     <TableCell className="text-right">
                       {row.totalHarvested > 0 ? (
                         <Badge variant="secondary" className="text-xs">
-                          <Fish className="h-3 w-3 mr-1" />
+                          <ShrimpIcon className="h-3 w-3 mr-1" />
                           {row.totalHarvested.toFixed(1)} kg
                         </Badge>
                       ) : '-'}
@@ -1240,7 +1240,7 @@ export default function DashboardPage() {
                   <TableCell className="text-right">
                     {grandTotals.totalHarvested > 0 ? (
                       <Badge variant="secondary" className="text-xs">
-                        <Fish className="h-3 w-3 mr-1" />
+                        <ShrimpIcon className="h-3 w-3 mr-1" />
                         {grandTotals.totalHarvested.toFixed(1)} kg
                       </Badge>
                     ) : '-'}
