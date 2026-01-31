@@ -1,5 +1,22 @@
 # Shrimp Farm Operations Management System
 
+## Pending Tasks (Reminder)
+
+**Set up Alert Notifications (Plivo + Resend)**
+- Need to configure: Email, SMS, and Voice call alerts for triggered alerts
+- Services to set up:
+  - **Plivo** (for SMS and Voice calls - cheaper for Vietnam): https://www.plivo.com
+  - **Resend** (for Email - free tier): https://resend.com
+- Credentials needed:
+  - Plivo Auth ID
+  - Plivo Auth Token
+  - Plivo Phone Number
+  - Resend API Key
+- Test contacts:
+  - Email: iuieu@yahoo.com
+  - US Phone: +1 425 274 5670
+  - Vietnam Phone: +84 38488 3640
+
 ## Overview
 
 A full-stack web application for managing shrimp farming operations across 36+ ponds. The system provides real-time monitoring, daily reporting, alerts, and bilingual support (English/Vietnamese). It features role-based access control with three user levels (Admin, Manager, Employee), pond status tracking, sensor data visualization, and an AI-assisted farm chatbot.
