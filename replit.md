@@ -182,5 +182,39 @@ Preferred communication style: Simple, everyday language.
 - **TypeScript**: Type checking across the stack
 - **Tailwind CSS**: Utility-first CSS framework
 
+### Testing
+- **Playwright**: End-to-end testing framework
+- **Test Location**: `tests/integration.spec.ts`
+- **Config**: `playwright.config.ts`
+- **Run Tests**: `npx playwright test`
+- **Run with UI**: `npx playwright test --ui`
+
+## Integration Tests
+
+Key integration tests covering critical user flows:
+
+1. **Public Pages**
+   - Public guide accessible without login (`/guide`)
+   - Language toggle works (EN/VI)
+
+2. **Authentication**
+   - Login page loads correctly
+   - Admin can login successfully
+   - Invalid credentials show error
+
+3. **Protected Routes**
+   - Dashboard loads with summary cards
+   - Ponds page shows pond list
+   - Inventory page loads with filters and tabs
+   - Help guide page loads for logged-in users
+
+4. **Logout**
+   - User can logout successfully
+
+**Test Credentials:**
+- Admin: username: `admin`, password: `admin123`
+- Manager: username: `manager`, password: `manager123`
+- Employee: username: `employee`, password: `employee123`
+
 ### Development Tools
 - **@replit/vite-plugin-***: Replit-specific development enhancements (error overlay, cartographer, dev banner)
