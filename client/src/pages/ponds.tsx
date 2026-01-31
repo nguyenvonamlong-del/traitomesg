@@ -77,6 +77,7 @@ export default function PondsPage() {
   // Harvest modal state
   const [harvestModalOpen, setHarvestModalOpen] = useState(false);
   const [harvestPond, setHarvestPond] = useState<Pond | null>(null);
+  const [harvestFromHeader, setHarvestFromHeader] = useState(false);
   const [harvestType, setHarvestType] = useState<'PARTIAL' | 'COMPLETE'>('PARTIAL');
   const [harvestMethod, setHarvestMethod] = useState('');
   const [harvestAmount, setHarvestAmount] = useState('');
@@ -269,6 +270,7 @@ export default function PondsPage() {
       setHarvestMortality('');
       setHarvestNotes('');
       setHarvestPond(null);
+      setHarvestFromHeader(false);
       
       if (data?.publicId) {
         setCreatedHarvestPublicId(data.publicId);
@@ -293,6 +295,7 @@ export default function PondsPage() {
     e.preventDefault();
     e.stopPropagation();
     setHarvestPond(pond);
+    setHarvestFromHeader(false);
     setHarvestModalOpen(true);
   };
 
@@ -366,6 +369,18 @@ export default function PondsPage() {
               {t('ponds.transfer')}
             </Button>
           )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              setHarvestPond(null);
+              setHarvestFromHeader(true);
+              setHarvestModalOpen(true);
+            }}
+            data-testid="button-harvest-header"
+          >
+            <Scissors className="h-4 w-4 mr-2" />
+            {language === 'en' ? 'Harvest' : 'Thu hoạch'}
+          </Button>
         </div>
       </div>
 
@@ -806,13 +821,41 @@ export default function PondsPage() {
           <DialogHeader>
             <DialogTitle>{language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}</DialogTitle>
             <DialogDescription>
-              {language === 'en' 
-                ? `Record harvest data for pond ${harvestPond?.pondId}` 
-                : `Ghi nhận dữ liệu thu hoạch cho ao ${harvestPond?.pondId}`}
+              {harvestPond 
+                ? (language === 'en' 
+                    ? `Record harvest data for pond ${harvestPond.pondId}` 
+                    : `Ghi nhận dữ liệu thu hoạch cho ao ${harvestPond.pondId}`)
+                : (language === 'en' 
+                    ? 'Select a pond and record harvest data' 
+                    : 'Chọn ao và ghi nhận dữ liệu thu hoạch')}
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
+            {harvestFromHeader && (
+              <div className="space-y-2">
+                <Label>{language === 'en' ? 'Select Pond' : 'Chọn ao'} *</Label>
+                <Select 
+                  value={harvestPond?.pondId || ''} 
+                  onValueChange={(v) => {
+                    const pond = ponds.find(p => p.pondId === v);
+                    if (pond) setHarvestPond(pond);
+                  }}
+                >
+                  <SelectTrigger data-testid="select-harvest-pond">
+                    <SelectValue placeholder={language === 'en' ? 'Select pond...' : 'Chọn ao...'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ponds.filter(p => p.isActive !== false).map((pond) => (
+                      <SelectItem key={pond.pondId} value={pond.pondId} data-testid={`option-harvest-pond-${pond.pondId}`}>
+                        {pond.pondId} - {pond.shrimpType}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            
             <div className="space-y-2">
               <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
               <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
