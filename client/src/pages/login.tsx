@@ -68,7 +68,7 @@ export default function LoginPage() {
         variant="ghost"
         size="sm"
         onClick={toggleLanguage}
-        className="absolute top-4 right-4 z-10 gap-1"
+        className="fixed top-4 right-4 z-50 gap-1"
         data-testid="button-login-language"
       >
         <Globe className="h-4 w-4" />
@@ -119,21 +119,19 @@ export default function LoginPage() {
                   <FormItem>
                     <FormLabel>{t('auth.password')}</FormLabel>
                     <FormControl>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <div className="relative w-full">
+                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                           {...field}
                           type={showPassword ? 'text' : 'password'}
                           placeholder="••••••••"
-                          className="pl-10 pr-10"
+                          className="pl-10 pr-10 w-full"
                           autoComplete="current-password"
                           data-testid="input-password"
                         />
-                        <Button
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
                           onClick={() => setShowPassword(!showPassword)}
                           data-testid="button-toggle-password"
                         >
@@ -142,7 +140,7 @@ export default function LoginPage() {
                           ) : (
                             <Eye className="h-4 w-4" />
                           )}
-                        </Button>
+                        </button>
                       </div>
                     </FormControl>
                     <FormMessage />
