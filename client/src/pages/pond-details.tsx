@@ -1,53 +1,29 @@
 import { useState, useMemo } from 'react';
 import { useRoute, Link } from 'wouter';
-import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Loader2, CheckCircle2, Copy, Share2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Waves, Thermometer, Droplets, TrendingUp, Calendar, Image, Video, ExternalLink, Loader2, CheckCircle2, Copy, Share2, Stethoscope, Sparkles, Pill, Activity } from 'lucide-react';
 import { ShrimpIcon, FishNetIcon } from '@/components/custom-icons';
 import { QRCodeSVG } from 'qrcode.react';
+import { TrendingAnalysisChart } from '@/components/trending-analysis-chart';
+import { RawDataTable } from '@/components/raw-data-table';
+import { FeedMortalitySummary } from '@/components/feed-mortality-summary';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useAuth } from '@/contexts/auth-context';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  ReferenceLine,
-} from 'recharts';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
 import { HarvestHistory } from '@/components/harvest-history';
 import type { PondStatus } from '@shared/schema';
-
-const CHART_COLORS = [
-  'hsl(200, 85%, 45%)',
-  'hsl(175, 70%, 40%)',
-  'hsl(280, 60%, 55%)',
-  'hsl(45, 90%, 55%)',
-  'hsl(340, 75%, 55%)',
-];
 
 export default function PondDetailsPage() {
   const [match, params] = useRoute('/app/ponds/:pondId');
@@ -56,14 +32,6 @@ export default function PondDetailsPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  
-  // Trending Analysis state
-  const [selectedMetrics, setSelectedMetrics] = useState<string[]>(['sizeG', 'adgGPerDay']);
-  const [selectedDiagnoses, setSelectedDiagnoses] = useState<string[]>([]);
-  const [selectedTreatments, setSelectedTreatments] = useState<string[]>([]);
-  const [selectedSupplements, setSelectedSupplements] = useState<string[]>([]);
-  const [showDiagnoses, setShowDiagnoses] = useState(true);
-  const [comparePonds, setComparePonds] = useState<string[]>([]);
   
   // Harvest modal state
   const [harvestModalOpen, setHarvestModalOpen] = useState(false);
@@ -74,17 +42,6 @@ export default function PondDetailsPage() {
   const [harvestNotes, setHarvestNotes] = useState('');
   const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
   const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
-  
-  // Date range state for Raw Data table
-  type DateRangePreset = 'last7' | 'last30' | 'last90' | 'custom';
-  const [rawDataDatePreset, setRawDataDatePreset] = useState<DateRangePreset>('last30');
-  const [rawDataStartDate, setRawDataStartDate] = useState<string>('');
-  const [rawDataEndDate, setRawDataEndDate] = useState<string>('');
-  
-  // Date range state for Summary table
-  const [summaryDatePreset, setSummaryDatePreset] = useState<DateRangePreset>('last30');
-  const [summaryStartDate, setSummaryStartDate] = useState<string>('');
-  const [summaryEndDate, setSummaryEndDate] = useState<string>('');
 
   // Define pondId early for use in hooks (will be empty string if not matched)
   const pondId = params?.pondId || '';
@@ -100,75 +57,6 @@ export default function PondDetailsPage() {
   
   // Get harvests for this pond
   const pondHarvests = harvests.filter((h) => h.pondId === pondId);
-
-  // Helper function to calculate date range
-  const getDateRange = (preset: DateRangePreset, customStart: string, customEnd: string) => {
-    const today = new Date();
-    if (preset === 'custom') {
-      return { start: customStart, end: customEnd };
-    }
-    const days = preset === 'last7' ? 7 : preset === 'last30' ? 30 : 90;
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() - days);
-    return {
-      start: startDate.toISOString().split('T')[0],
-      end: today.toISOString().split('T')[0],
-    };
-  };
-
-  // Filtered reports for Raw Data table with date range
-  const rawDataDateRange = useMemo(() => getDateRange(rawDataDatePreset, rawDataStartDate, rawDataEndDate), 
-    [rawDataDatePreset, rawDataStartDate, rawDataEndDate]);
-  
-  const rawDataFilteredReports = useMemo(() => {
-    return reports.filter((r) => {
-      const reportDate = r.date;
-      const inDateRange = (!rawDataDateRange.start || reportDate >= rawDataDateRange.start) && 
-                          (!rawDataDateRange.end || reportDate <= rawDataDateRange.end);
-      return inDateRange;
-    });
-  }, [reports, rawDataDateRange]);
-
-  // Create a map of harvests by date for easy lookup
-  const harvestsByDate = useMemo(() => {
-    const map = new Map<string, number>();
-    pondHarvests.forEach((h) => {
-      const harvestDate = h.harvestedAt.split('T')[0];
-      map.set(harvestDate, (map.get(harvestDate) || 0) + h.amountKg);
-    });
-    return map;
-  }, [pondHarvests]);
-
-  // Filtered data for Summary table with date range
-  const summaryDateRange = useMemo(() => getDateRange(summaryDatePreset, summaryStartDate, summaryEndDate), 
-    [summaryDatePreset, summaryStartDate, summaryEndDate]);
-  
-  const summaryFilteredReports = useMemo(() => {
-    return reports.filter((r) => {
-      const reportDate = r.date;
-      const inDateRange = (!summaryDateRange.start || reportDate >= summaryDateRange.start) && 
-                          (!summaryDateRange.end || reportDate <= summaryDateRange.end);
-      return inDateRange;
-    });
-  }, [reports, summaryDateRange]);
-
-  const summaryFilteredHarvests = useMemo(() => {
-    return pondHarvests.filter((h) => {
-      const harvestDate = h.harvestedAt.split('T')[0];
-      const inDateRange = (!summaryDateRange.start || harvestDate >= summaryDateRange.start) && 
-                          (!summaryDateRange.end || harvestDate <= summaryDateRange.end);
-      return inDateRange;
-    });
-  }, [pondHarvests, summaryDateRange]);
-
-  // Calculate summary totals for this pond
-  const pondSummaryTotals = useMemo(() => {
-    const totalFood = summaryFilteredReports.reduce((sum, r) => sum + r.foodAmount * r.numberOfFeed, 0);
-    const totalMortality = summaryFilteredReports.reduce((sum, r) => sum + r.mortalityKg, 0);
-    const totalBiomass = totalFood - totalMortality;
-    const totalHarvested = summaryFilteredHarvests.reduce((sum, h) => sum + h.amountKg, 0);
-    return { totalFood, totalMortality, totalBiomass, totalHarvested };
-  }, [summaryFilteredReports, summaryFilteredHarvests]);
 
   // Harvest mutation - must be before any early returns
   const harvestMutation = useMutation({
@@ -212,69 +100,6 @@ export default function PondDetailsPage() {
       });
     },
   });
-
-  // Get all ponds with reports for comparison - hook must be before early returns
-  const pondsWithReports = useMemo(() => {
-    const pondIds = new Set(dailyReports.map((r) => r.pondId));
-    return Array.from(pondIds).filter(id => id !== pondId).sort();
-  }, [dailyReports, pondId]);
-
-  // All selected ponds (current + comparison)
-  const allSelectedPonds = useMemo(() => [pondId, ...comparePonds], [pondId, comparePonds]);
-
-  // Filter reports for selected ponds
-  const filteredReports = useMemo(() => {
-    return dailyReports.filter((r) => allSelectedPonds.includes(r.pondId));
-  }, [dailyReports, allSelectedPonds]);
-
-  // Prepare chart data
-  const chartData = useMemo(() => {
-    const docMap = new Map<number, Record<string, number>>();
-
-    filteredReports.forEach((report) => {
-      if (!docMap.has(report.doc)) {
-        docMap.set(report.doc, { doc: report.doc });
-      }
-      const entry = docMap.get(report.doc)!;
-      
-      const metrics = ['sizeG', 'adgGPerDay', 'foodAmount', 'mortalityKg', 'temperature', 'dissolvedOxygen', 'pH'];
-      metrics.forEach((metric) => {
-        if (selectedMetrics.includes(metric)) {
-          const value = report[metric as keyof typeof report];
-          if (typeof value === 'number') {
-            entry[`${report.pondId}_${metric}`] = value;
-          }
-        }
-      });
-    });
-
-    return Array.from(docMap.values()).sort((a, b) => a.doc - b.doc);
-  }, [filteredReports, selectedMetrics]);
-
-  // Get diagnosis events for reference lines
-  const diagnosisEvents = useMemo(() => {
-    const events: Array<{ doc: number; pondId: string; typeKey: string; severity: string }> = [];
-    
-    pondDiagnoses.forEach((d) => {
-      if (selectedDiagnoses.includes(d.typeKey)) {
-        events.push({
-          doc: d.doc,
-          pondId: d.pondId,
-          typeKey: d.typeKey,
-          severity: d.severity,
-        });
-      }
-    });
-    
-    return events;
-  }, [pondDiagnoses, selectedDiagnoses]);
-
-  // Get diagnoses for selected ponds
-  const relevantDiagnoses = useMemo(() => {
-    return diagnoses.filter(
-      (d) => allSelectedPonds.includes(d.pondId) && selectedDiagnoses.includes(d.typeKey)
-    );
-  }, [diagnoses, allSelectedPonds, selectedDiagnoses]);
 
   // Early returns AFTER all hooks
   if (!match || !pondId) {
@@ -653,252 +478,12 @@ export default function PondDetailsPage() {
         )}
       </div>
 
-      {/* Trending Analysis */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5" />
-                {t('dashboard.trendingAnalysis')}
-              </CardTitle>
-              <CardDescription>
-                {language === 'en' ? `360° view of ${pondId} - compare with other ponds` : `Góc nhìn 360° về ${pondId} - so sánh với ao khác`}
-              </CardDescription>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowDiagnoses(!showDiagnoses)}
-              data-testid="button-toggle-diagnoses"
-            >
-              {showDiagnoses ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-              {language === 'en' ? 'Show Markers' : 'Hiển thị đánh dấu'}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Selectors Row */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Compare Ponds Selection */}
-            <div>
-              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
-                <Waves className="h-4 w-4" />
-                {language === 'en' ? 'Compare with Ponds' : 'So sánh với ao'}
-              </h4>
-              <ScrollArea className="h-40 border rounded-lg p-3">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 pb-2 border-b">
-                    <Checkbox checked disabled />
-                    <label className="text-sm font-medium">{pondId} ({language === 'en' ? 'current' : 'hiện tại'})</label>
-                  </div>
-                  {pondsWithReports.map((id) => (
-                    <div key={id} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`compare-pond-${id}`}
-                        checked={comparePonds.includes(id)}
-                        onCheckedChange={() => toggleComparePond(id)}
-                        data-testid={`checkbox-compare-pond-${id}`}
-                      />
-                      <label htmlFor={`compare-pond-${id}`} className="text-sm cursor-pointer">
-                        {id}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-
-            {/* Metrics Selection */}
-            <div>
-              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
-                <Activity className="h-4 w-4" />
-                {t('dashboard.selectMetrics')}
-              </h4>
-              <ScrollArea className="h-40 border rounded-lg p-3">
-                <div className="space-y-2">
-                  {metrics.map((metric) => (
-                    <div key={metric.key} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`metric-${metric.key}`}
-                        checked={selectedMetrics.includes(metric.key)}
-                        onCheckedChange={() => toggleMetric(metric.key)}
-                        data-testid={`checkbox-metric-${metric.key}`}
-                      />
-                      <label htmlFor={`metric-${metric.key}`} className="text-sm cursor-pointer">
-                        {metric.label}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-
-            {/* Diagnoses Selection */}
-            <div>
-              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
-                <Stethoscope className="h-4 w-4 text-red-500" />
-                {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
-              </h4>
-              <ScrollArea className="h-40 border rounded-lg p-3">
-                <div className="space-y-2">
-                  {diagnosisTypes.map((type) => (
-                    <div key={type.key} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`diag-${type.key}`}
-                        checked={selectedDiagnoses.includes(type.key)}
-                        onCheckedChange={() => toggleDiagnosis(type.key)}
-                        data-testid={`checkbox-diagnosis-${type.key}`}
-                      />
-                      <label htmlFor={`diag-${type.key}`} className="text-sm cursor-pointer">
-                        {language === 'en' ? type.nameEn : type.nameVi}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-
-            {/* Treatments & Supplements Selection */}
-            <div>
-              <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
-                <Pill className="h-4 w-4 text-blue-500" />
-                {language === 'en' ? 'Treatments & Supplements' : 'Điều trị & Bổ sung'}
-              </h4>
-              <ScrollArea className="h-40 border rounded-lg p-3">
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-muted-foreground mb-1">
-                    {language === 'en' ? 'Treatments' : 'Điều trị'}
-                  </div>
-                  {treatmentTypes.map((type) => (
-                    <div key={type.key} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`treat-${type.key}`}
-                        checked={selectedTreatments.includes(type.key)}
-                        onCheckedChange={() => toggleTreatment(type.key)}
-                        data-testid={`checkbox-treatment-${type.key}`}
-                      />
-                      <label htmlFor={`treat-${type.key}`} className="text-sm cursor-pointer">
-                        {language === 'en' ? type.nameEn : type.nameVi}
-                      </label>
-                    </div>
-                  ))}
-                  <div className="text-xs font-medium text-muted-foreground mt-3 mb-1">
-                    {language === 'en' ? 'Supplements' : 'Bổ sung'}
-                  </div>
-                  {supplementTypes.map((type) => (
-                    <div key={type.key} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`supp-${type.key}`}
-                        checked={selectedSupplements.includes(type.key)}
-                        onCheckedChange={() => toggleSupplement(type.key)}
-                        data-testid={`checkbox-supplement-${type.key}`}
-                      />
-                      <label htmlFor={`supp-${type.key}`} className="text-sm cursor-pointer">
-                        {language === 'en' ? type.nameEn : type.nameVi}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-          </div>
-
-          {/* Chart */}
-          <div className="w-full">
-            {chartData.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">{t('common.noData')}</div>
-            ) : (
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis
-                      dataKey="doc"
-                      label={{ value: t('metrics.doc'), position: 'insideBottom', offset: -5 }}
-                      className="text-xs"
-                    />
-                    <YAxis className="text-xs" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '8px',
-                      }}
-                    />
-                    <Legend />
-                    {allSelectedPonds.flatMap((id, pondIndex) =>
-                      selectedMetrics.map((metric, metricIndex) => (
-                        <Line
-                          key={`${id}_${metric}`}
-                          type="monotone"
-                          dataKey={`${id}_${metric}`}
-                          name={`${id} - ${metrics.find((m) => m.key === metric)?.label || metric}`}
-                          stroke={CHART_COLORS[(pondIndex + metricIndex) % CHART_COLORS.length]}
-                          strokeWidth={2}
-                          dot={false}
-                        />
-                      ))
-                    )}
-                    {/* Diagnosis markers */}
-                    {showDiagnoses && relevantDiagnoses.map((d) => (
-                      <ReferenceLine
-                        key={d.id}
-                        x={d.doc}
-                        stroke={d.severity === 'HIGH' ? 'hsl(0, 72%, 51%)' : d.severity === 'MEDIUM' ? 'hsl(45, 93%, 47%)' : 'hsl(200, 85%, 45%)'}
-                        strokeDasharray="5 5"
-                        strokeWidth={2}
-                        label={{
-                          value: d.severity === 'HIGH' ? '!' : d.severity === 'MEDIUM' ? '?' : 'i',
-                          position: 'top',
-                          fill: d.severity === 'HIGH' ? 'hsl(0, 72%, 51%)' : d.severity === 'MEDIUM' ? 'hsl(45, 93%, 47%)' : 'hsl(200, 85%, 45%)',
-                          fontSize: 14,
-                        }}
-                      />
-                    ))}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {/* Diagnoses Legend */}
-            {showDiagnoses && relevantDiagnoses.length > 0 && (
-              <div className="mt-4 p-3 bg-muted/50 rounded-lg">
-                <h5 className="text-sm font-medium mb-2 flex items-center gap-2">
-                  <Stethoscope className="h-4 w-4" />
-                  {language === 'en' ? 'Diagnosis Events' : 'Sự kiện chẩn đoán'}
-                </h5>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {relevantDiagnoses.map((d) => (
-                    <div key={d.id} className="flex items-center gap-2 text-sm p-2 bg-background rounded">
-                      <Badge
-                        variant={
-                          d.severity === 'HIGH' ? 'destructive' :
-                          d.severity === 'MEDIUM' ? 'secondary' : 'outline'
-                        }
-                        className="text-xs"
-                      >
-                        {d.severity}
-                      </Badge>
-                      <span className="text-muted-foreground">DOC {d.doc}:</span>
-                      <span className="truncate">{d.pondId} - {language === 'en' ? d.typeName : d.typeName}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Hint */}
-            {selectedDiagnoses.length === 0 && (
-              <p className="text-sm text-muted-foreground mt-2 text-center">
-                {language === 'en' 
-                  ? 'Select diagnoses above to see markers on the chart'
-                  : 'Chọn chẩn đoán ở trên để xem đánh dấu trên biểu đồ'}
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      {/* Trending Analysis - Using shared component */}
+      <TrendingAnalysisChart
+        lockedPonds={[pondId]}
+        title={t('dashboard.trendingAnalysis')}
+        description={language === 'en' ? `360° view of ${pondId} - compare with other ponds` : `Góc nhìn 360° về ${pondId} - so sánh với ao khác`}
+      />
 
       {/* Harvest History Section */}
       <HarvestHistory 
@@ -907,256 +492,17 @@ export default function PondDetailsPage() {
         defaultOpen={true}
       />
 
-      {/* Raw Data Table */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-4">
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              {language === 'en' ? 'Raw Data' : 'Dữ liệu chi tiết'}
-            </CardTitle>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <Button 
-                  size="sm" 
-                  variant={rawDataDatePreset === 'last7' ? 'default' : 'outline'} 
-                  onClick={() => setRawDataDatePreset('last7')}
-                  data-testid="button-pond-raw-last7"
-                >
-                  {language === 'en' ? 'Last 7 days' : '7 ngày'}
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant={rawDataDatePreset === 'last30' ? 'default' : 'outline'} 
-                  onClick={() => setRawDataDatePreset('last30')}
-                  data-testid="button-pond-raw-last30"
-                >
-                  {language === 'en' ? 'Last 30 days' : '30 ngày'}
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant={rawDataDatePreset === 'last90' ? 'default' : 'outline'} 
-                  onClick={() => setRawDataDatePreset('last90')}
-                  data-testid="button-pond-raw-last90"
-                >
-                  {language === 'en' ? 'Last 90 days' : '90 ngày'}
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant={rawDataDatePreset === 'custom' ? 'default' : 'outline'} 
-                  onClick={() => setRawDataDatePreset('custom')}
-                  data-testid="button-pond-raw-custom"
-                >
-                  {language === 'en' ? 'Custom' : 'Tùy chỉnh'}
-                </Button>
-              </div>
-              {rawDataDatePreset === 'custom' && (
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="date"
-                    value={rawDataStartDate}
-                    onChange={(e) => setRawDataStartDate(e.target.value)}
-                    className="h-8 w-32"
-                    data-testid="input-pond-raw-start-date"
-                  />
-                  <span className="text-muted-foreground">-</span>
-                  <Input
-                    type="date"
-                    value={rawDataEndDate}
-                    onChange={(e) => setRawDataEndDate(e.target.value)}
-                    className="h-8 w-32"
-                    data-testid="input-pond-raw-end-date"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="border rounded-lg overflow-hidden">
-            <ScrollArea className="h-80">
-              {rawDataFilteredReports.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">{t('common.noData')}</div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{language === 'en' ? 'Date' : 'Ngày'}</TableHead>
-                      <TableHead>DOC</TableHead>
-                      <TableHead>Size</TableHead>
-                      <TableHead>ADG</TableHead>
-                      <TableHead>Feed</TableHead>
-                      <TableHead>Feeds</TableHead>
-                      <TableHead>Mortality</TableHead>
-                      <TableHead>{language === 'en' ? 'Harvested' : 'Thu hoạch'}</TableHead>
-                      <TableHead>DO</TableHead>
-                      <TableHead>Temp</TableHead>
-                      <TableHead>pH</TableHead>
-                      <TableHead>{language === 'en' ? 'Treat.' : 'Đ.Trị'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Suppl.' : 'B.Sung'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rawDataFilteredReports.slice().reverse().map((report) => {
-                      const harvestedAmount = harvestsByDate.get(report.date) || 0;
-                      return (
-                        <TableRow key={report.id}>
-                          <TableCell className="text-muted-foreground">{report.date}</TableCell>
-                          <TableCell className="font-medium">{report.doc}</TableCell>
-                          <TableCell>{report.sizeG.toFixed(2)}</TableCell>
-                          <TableCell>{report.adgGPerDay.toFixed(3)}</TableCell>
-                          <TableCell>{report.foodAmount.toFixed(1)}</TableCell>
-                          <TableCell>{report.numberOfFeed}</TableCell>
-                          <TableCell className={report.mortalityKg > 0.6 ? 'text-destructive font-medium' : report.mortalityKg > 0.4 ? 'text-yellow-500' : ''}>
-                            {report.mortalityKg.toFixed(2)}
-                          </TableCell>
-                          <TableCell>
-                            {harvestedAmount > 0 ? (
-                              <Badge variant="secondary" className="text-xs">
-                                <ShrimpIcon className="h-3 w-3 mr-1" />
-                                {harvestedAmount.toFixed(1)}
-                              </Badge>
-                            ) : '-'}
-                          </TableCell>
-                          <TableCell>{report.dissolvedOxygen.toFixed(1)}</TableCell>
-                          <TableCell>{report.temperature.toFixed(1)}</TableCell>
-                          <TableCell>{report.pH.toFixed(2)}</TableCell>
-                          <TableCell>
-                            {report.treatments?.length ? (
-                              <Badge variant="outline" className="text-xs">
-                                <Pill className="h-3 w-3 mr-1" />
-                                {report.treatments.length}
-                              </Badge>
-                            ) : '-'}
-                          </TableCell>
-                          <TableCell>
-                            {report.supplements?.length ? (
-                              <Badge variant="outline" className="text-xs">
-                                <Sparkles className="h-3 w-3 mr-1" />
-                                {report.supplements.length}
-                              </Badge>
-                            ) : '-'}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </ScrollArea>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Raw Data Table - Using shared component */}
+      <RawDataTable 
+        pondId={pondId}
+        idPrefix="pond"
+      />
 
-      {/* Feed, Mortality, Biomass, & Harvested Summary */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-4">
-            <div>
-              <CardTitle className="text-lg">
-                {language === 'en' ? 'Feed, Mortality, Biomass, & Harvested Summary' : 'Tóm tắt Thức ăn, Hao hụt, Sinh khối & Thu hoạch'}
-              </CardTitle>
-              <p className="text-sm text-muted-foreground mt-1">
-                {language === 'en' ? 'Total Food = (Food Amount × Number of Feeds) - Mortality' : 'Tổng thức ăn = (Lượng thức ăn × Số lần cho ăn) - Hao hụt'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <Button 
-                  size="sm" 
-                  variant={summaryDatePreset === 'last7' ? 'default' : 'outline'} 
-                  onClick={() => setSummaryDatePreset('last7')}
-                  data-testid="button-pond-summary-last7"
-                >
-                  {language === 'en' ? 'Last 7 days' : '7 ngày'}
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant={summaryDatePreset === 'last30' ? 'default' : 'outline'} 
-                  onClick={() => setSummaryDatePreset('last30')}
-                  data-testid="button-pond-summary-last30"
-                >
-                  {language === 'en' ? 'Last 30 days' : '30 ngày'}
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant={summaryDatePreset === 'last90' ? 'default' : 'outline'} 
-                  onClick={() => setSummaryDatePreset('last90')}
-                  data-testid="button-pond-summary-last90"
-                >
-                  {language === 'en' ? 'Last 90 days' : '90 ngày'}
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant={summaryDatePreset === 'custom' ? 'default' : 'outline'} 
-                  onClick={() => setSummaryDatePreset('custom')}
-                  data-testid="button-pond-summary-custom"
-                >
-                  {language === 'en' ? 'Custom' : 'Tùy chỉnh'}
-                </Button>
-              </div>
-              {summaryDatePreset === 'custom' && (
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="date"
-                    value={summaryStartDate}
-                    onChange={(e) => setSummaryStartDate(e.target.value)}
-                    className="h-8 w-32"
-                    data-testid="input-pond-summary-start-date"
-                  />
-                  <span className="text-muted-foreground">-</span>
-                  <Input
-                    type="date"
-                    value={summaryEndDate}
-                    onChange={(e) => setSummaryEndDate(e.target.value)}
-                    className="h-8 w-32"
-                    data-testid="input-pond-summary-end-date"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{language === 'en' ? 'Total Food Fed' : 'Tổng thức ăn'}</TableHead>
-                  <TableHead>{language === 'en' ? 'Total Mortality' : 'Tổng hao hụt'}</TableHead>
-                  <TableHead>{language === 'en' ? 'Net Biomass' : 'Sinh khối ròng'}</TableHead>
-                  <TableHead>{language === 'en' ? 'Total Harvested' : 'Tổng thu hoạch'}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell>{pondSummaryTotals.totalFood.toFixed(1)} kg</TableCell>
-                  <TableCell className={pondSummaryTotals.totalMortality > 10 ? 'text-destructive font-medium' : ''}>
-                    {pondSummaryTotals.totalMortality.toFixed(2)} kg
-                  </TableCell>
-                  <TableCell>{pondSummaryTotals.totalBiomass.toFixed(1)} kg</TableCell>
-                  <TableCell>
-                    {pondSummaryTotals.totalHarvested > 0 ? (
-                      <Badge variant="secondary" className="text-xs">
-                        <ShrimpIcon className="h-3 w-3 mr-1" />
-                        {pondSummaryTotals.totalHarvested.toFixed(1)} kg
-                      </Badge>
-                    ) : '-'}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Feed, Mortality, Biomass, & Harvested Summary - Using shared component */}
+      <FeedMortalitySummary 
+        pondId={pondId}
+        idPrefix="pond"
+      />
 
       {/* Diagnoses History */}
       <Card>
