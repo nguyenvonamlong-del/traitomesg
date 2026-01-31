@@ -234,6 +234,7 @@ function MobileNav() {
   const { t, language, setLanguage } = useLanguage();
   const { hasPermission, logout, user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { toggleChatbot } = useChatbot();
 
   const navItems = [
     { path: '/app', label: t('nav.dashboard'), icon: LayoutDashboard, permission: null },
@@ -295,6 +296,9 @@ function MobileNav() {
           </DropdownMenu>
           <Button variant="ghost" size="icon" onClick={toggleTheme}>
             {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={toggleChatbot} data-testid="button-mobile-chatbot">
+            <MessageCircle className="h-5 w-5" />
           </Button>
         </div>
       </header>

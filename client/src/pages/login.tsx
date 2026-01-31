@@ -66,13 +66,13 @@ export default function LoginPage() {
       {/* Language toggle */}
       <Button
         variant="ghost"
-        size="icon"
+        size="sm"
         onClick={toggleLanguage}
-        className="absolute top-4 right-4 z-10"
+        className="absolute top-4 right-4 z-10 gap-1"
         data-testid="button-login-language"
       >
-        <Globe className="h-5 w-5" />
-        <span className="ml-2 text-sm font-medium">{language.toUpperCase()}</span>
+        <Globe className="h-4 w-4" />
+        <span className="text-sm font-medium">{language.toUpperCase()}</span>
       </Button>
 
       <Card className="w-full max-w-md mx-4 relative z-10 shadow-2xl border-0 bg-card/95 backdrop-blur-sm">

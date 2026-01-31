@@ -304,7 +304,7 @@ export default function DailyReportPage() {
                   name="mortalityKg"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.mortality')} (kg)</FormLabel>
+                      <FormLabel>{language === 'en' ? 'Mortality (kg)' : 'Tỷ lệ chết (kg)'}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -445,7 +445,7 @@ export default function DailyReportPage() {
                   name="sizeG"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.size')} (g)</FormLabel>
+                      <FormLabel>{language === 'en' ? 'Size (g)' : 'Kích thước (g)'}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -520,7 +520,7 @@ export default function DailyReportPage() {
                   name="foodAmount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.feed')} (kg)</FormLabel>
+                      <FormLabel>{language === 'en' ? 'Feed Amount (kg)' : 'Lượng thức ăn (kg)'}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"

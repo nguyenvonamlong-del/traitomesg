@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
   usersTable,
@@ -55,7 +55,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username));
+    const [user] = await db.select().from(usersTable).where(
+      sql`LOWER(${usersTable.username}) = LOWER(${username})`
+    );
     if (!user) return undefined;
     return this.mapUser(user);
   }
