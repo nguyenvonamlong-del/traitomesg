@@ -20,6 +20,17 @@ export function FarmChatbot() {
   const { t, language } = useLanguage();
   const { ponds, alerts, dailyReports, sensorReadings } = useAppData();
 
+  // Track previous language to detect changes
+  const prevLanguageRef = useRef(language);
+
+  // Reset messages when language changes
+  useEffect(() => {
+    if (prevLanguageRef.current !== language) {
+      setMessages([]);
+      prevLanguageRef.current = language;
+    }
+  }, [language]);
+
   useEffect(() => {
     if (isOpen && messages.length === 0) {
       const greeting: ChatMessage = {
