@@ -566,124 +566,6 @@ export default function DailyReportPage() {
               </CardContent>
             </Card>
 
-            {/* Water Quality */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{language === 'en' ? 'Water Quality' : 'Chất lượng nước'}</CardTitle>
-              </CardHeader>
-              <CardContent className="grid sm:grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="dissolvedOxygen"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('metrics.dissolvedOxygen')} (mg/L)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          max="20"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-do"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="temperature"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('metrics.temperature')} (°C)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="20"
-                          max="40"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-temp"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="pH"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('metrics.pH')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="14"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-ph"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="salinity"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{language === 'en' ? 'Salinity (ppt)' : 'Độ mặn (ppt)'}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          {...field}
-                          value={field.value ?? ''}
-                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
-                          data-testid="input-salinity"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="turbidity"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{language === 'en' ? 'Turbidity (NTU)' : 'Độ đục (NTU)'}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          {...field}
-                          value={field.value ?? ''}
-                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
-                          data-testid="input-turbidity"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-
             {/* Treatments */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -928,32 +810,6 @@ export default function DailyReportPage() {
               </CardContent>
             </Card>
 
-            {/* Observations */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{language === 'en' ? 'Additional Observations' : 'Ghi chú thêm'}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <FormField
-                  control={form.control}
-                  name="observations"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Textarea
-                          placeholder={language === 'en' ? 'Any additional notes or observations...' : 'Ghi chú hoặc quan sát thêm...'}
-                          className="min-h-24"
-                          {...field}
-                          data-testid="input-observations"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-
             {/* Attachments */}
             <Card>
               <CardHeader>
@@ -1054,6 +910,150 @@ export default function DailyReportPage() {
                     </div>
                   )}
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Observations */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{language === 'en' ? 'Additional Observations' : 'Ghi chú thêm'}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FormField
+                  control={form.control}
+                  name="observations"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Textarea
+                          placeholder={language === 'en' ? 'Any additional notes or observations...' : 'Ghi chú hoặc quan sát thêm...'}
+                          className="min-h-24"
+                          {...field}
+                          data-testid="input-observations"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Water Quality */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{language === 'en' ? 'Water Quality' : 'Chất lượng nước'}</CardTitle>
+              </CardHeader>
+              <CardContent className="grid sm:grid-cols-3 gap-4">
+                <FormField
+                  control={form.control}
+                  name="dissolvedOxygen"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('metrics.dissolvedOxygen')} (mg/L)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          max="20"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-do"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="temperature"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('metrics.temperature')} (°C)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="20"
+                          max="40"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-temp"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="pH"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('metrics.pH')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          max="14"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-ph"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="salinity"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Salinity (ppt)' : 'Độ mặn (ppt)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-salinity"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="turbidity"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Turbidity (NTU)' : 'Độ đục (NTU)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-turbidity"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 
