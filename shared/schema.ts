@@ -46,6 +46,7 @@ export const dailyReportsTable = pgTable("daily_reports", {
   feedTypeKey: varchar("feed_type_key", { length: 50 }),
   healthStatus: varchar("health_status", { length: 20 }).notNull().default("GOOD"),
   mortalityKg: real("mortality_kg").notNull().default(0),
+  harvestedAmountKg: real("harvested_amount_kg").default(0),
   dissolvedOxygen: real("dissolved_oxygen").notNull(),
   temperature: real("temperature").notNull(),
   pH: real("ph").notNull(),
@@ -81,6 +82,23 @@ export const harvestsTable = pgTable("harvests", {
   notes: text("notes"),
   harvestedBy: varchar("harvested_by", { length: 50 }).notNull(),
   harvestedAt: timestamp("harvested_at").notNull().defaultNow(),
+  // New fields for date range tracking
+  startDate: varchar("start_date", { length: 10 }),
+  endDate: varchar("end_date", { length: 10 }),
+  dateRangeType: varchar("date_range_type", { length: 30 }).default('SINCE_LAST_HARVEST'), // SINCE_LAST_HARVEST, PAST_90_DAYS, PAST_30_DAYS, CUSTOM
+  // Aggregated data for the harvest period
+  totalFeedKg: real("total_feed_kg").default(0),
+  totalMortalityKg: real("total_mortality_kg").default(0),
+  biomassKg: real("biomass_kg").default(0),
+  shrimpTypeKey: varchar("shrimp_type_key", { length: 50 }),
+  // Water quality at harvest
+  dissolvedOxygen: real("dissolved_oxygen"),
+  temperature: real("temperature"),
+  pH: real("ph"),
+  // Media for summary (photo/video URLs from the period)
+  mediaUrls: jsonb("media_urls").default([]),
+  // Public access
+  publicId: varchar("public_id", { length: 100 }),
 });
 
 export const alertsTable = pgTable("alerts", {
@@ -316,6 +334,23 @@ export interface Harvest {
   notes?: string;
   harvestedBy: string;
   harvestedAt: string;
+  // Date range tracking
+  startDate?: string;
+  endDate?: string;
+  dateRangeType?: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS' | 'CUSTOM';
+  // Aggregated data
+  totalFeedKg?: number;
+  totalMortalityKg?: number;
+  biomassKg?: number;
+  shrimpTypeKey?: string;
+  // Water quality at harvest
+  dissolvedOxygen?: number;
+  temperature?: number;
+  pH?: number;
+  // Media
+  mediaUrls?: Array<{ url: string; type: string; date: string }>;
+  // Public access
+  publicId?: string;
 }
 
 // Alert interface
@@ -515,9 +550,16 @@ export const harvestSchema = z.object({
   amountKg: z.number().min(0.1, "Amount must be at least 0.1 kg"),
   mortalityKg: z.number().min(0, "Mortality must be positive").default(0),
   notes: z.string().optional(),
+  dateRangeType: z.enum(['SINCE_LAST_HARVEST', 'PAST_90_DAYS', 'PAST_30_DAYS']).default('SINCE_LAST_HARVEST'),
 });
 
 export type HarvestInput = z.infer<typeof harvestSchema>;
+
+// Settings for configurable values
+export interface AppSettings {
+  harvestSummaryPhotoCount: number;
+  harvestSummaryVideoCount: number;
+}
 
 export const alertRuleSchema = z.object({
   field: z.string().min(1, "Field is required"),

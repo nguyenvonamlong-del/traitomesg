@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useRoute, Link } from 'wouter';
-import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Scissors, Loader2 } from 'lucide-react';
+import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Scissors, Loader2, CheckCircle2, Copy, Share2 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,6 +70,9 @@ export default function PondDetailsPage() {
   const [harvestAmount, setHarvestAmount] = useState('');
   const [harvestMortality, setHarvestMortality] = useState('');
   const [harvestNotes, setHarvestNotes] = useState('');
+  const [dateRangeType, setDateRangeType] = useState<'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS'>('SINCE_LAST_HARVEST');
+  const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
+  const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
 
   // Define pondId early for use in hooks (will be empty string if not matched)
   const pondId = params?.pondId || '';
@@ -84,10 +88,19 @@ export default function PondDetailsPage() {
 
   // Harvest mutation - must be before any early returns
   const harvestMutation = useMutation({
-    mutationFn: async (data: { pondId: string; harvestType: 'PARTIAL' | 'COMPLETE'; methodType: string; amountKg: number; mortalityKg: number; notes?: string }) => {
-      return apiRequest('POST', '/api/harvests', data);
+    mutationFn: async (data: { 
+      pondId: string; 
+      harvestType: 'PARTIAL' | 'COMPLETE'; 
+      methodType: string; 
+      amountKg: number; 
+      mortalityKg: number; 
+      notes?: string;
+      dateRangeType: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS';
+    }) => {
+      const response = await apiRequest('POST', '/api/harvests', data);
+      return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data: { publicId?: string }) => {
       queryClient.invalidateQueries({ queryKey: ['/api/harvests'] });
       setHarvestModalOpen(false);
       setHarvestType('PARTIAL');
@@ -95,10 +108,18 @@ export default function PondDetailsPage() {
       setHarvestAmount('');
       setHarvestMortality('');
       setHarvestNotes('');
-      toast({
-        title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
-        description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
-      });
+      setDateRangeType('SINCE_LAST_HARVEST');
+      
+      // Show success modal with QR code if publicId is available
+      if (data?.publicId) {
+        setCreatedHarvestPublicId(data.publicId);
+        setHarvestSuccessModalOpen(true);
+      } else {
+        toast({
+          title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
+          description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
+        });
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -233,6 +254,7 @@ export default function PondDetailsPage() {
       amountKg: parseFloat(harvestAmount) || 0,
       mortalityKg: parseFloat(harvestMortality) || 0,
       notes: harvestNotes || undefined,
+      dateRangeType,
     });
   };
 
@@ -327,6 +349,26 @@ export default function PondDetailsPage() {
           
           <div className="space-y-4">
             <div className="space-y-2">
+              <Label>{language === 'en' ? 'Date Range' : 'Khoảng thời gian'}</Label>
+              <Select value={dateRangeType} onValueChange={(v: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS') => setDateRangeType(v)}>
+                <SelectTrigger data-testid="select-date-range">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SINCE_LAST_HARVEST" data-testid="option-since-last-harvest">
+                    {language === 'en' ? 'Since Last Harvest' : 'Kể từ lần thu hoạch trước'}
+                  </SelectItem>
+                  <SelectItem value="PAST_90_DAYS" data-testid="option-past-90-days">
+                    {language === 'en' ? 'Past 90 Days' : '90 ngày qua'}
+                  </SelectItem>
+                  <SelectItem value="PAST_30_DAYS" data-testid="option-past-30-days">
+                    {language === 'en' ? 'Past 30 Days' : '30 ngày qua'}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
               <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
               <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
                 <SelectTrigger data-testid="select-harvest-type">
@@ -416,6 +458,78 @@ export default function PondDetailsPage() {
             >
               {harvestMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {language === 'en' ? 'Save Harvest' : 'Lưu thu hoạch'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Harvest Success Modal with QR Code */}
+      <Dialog open={harvestSuccessModalOpen} onOpenChange={setHarvestSuccessModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="text-center">
+            <div className="mx-auto mb-4">
+              <CheckCircle2 className="h-12 w-12 text-green-500" />
+            </div>
+            <DialogTitle className="text-center">
+              {language === 'en' ? 'Harvest Recorded Successfully!' : 'Đã ghi nhận thu hoạch thành công!'}
+            </DialogTitle>
+            <DialogDescription className="text-center">
+              {language === 'en' 
+                ? 'Scan the QR code or share the link to view the harvest summary.' 
+                : 'Quét mã QR hoặc chia sẻ liên kết để xem tóm tắt thu hoạch.'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="flex flex-col items-center space-y-4 py-4">
+            <div className="p-4 bg-white rounded-lg shadow-sm">
+              <QRCodeSVG 
+                value={`${window.location.origin}/harvest/${createdHarvestPublicId}`}
+                size={180}
+                level="M"
+                includeMargin
+              />
+            </div>
+            
+            <div className="flex items-center gap-2 w-full">
+              <Input 
+                readOnly 
+                value={`${window.location.origin}/harvest/${createdHarvestPublicId}`}
+                className="text-sm"
+                data-testid="input-public-harvest-url"
+              />
+              <Button 
+                size="icon" 
+                variant="outline"
+                onClick={() => {
+                  navigator.clipboard.writeText(`${window.location.origin}/harvest/${createdHarvestPublicId}`);
+                  toast({
+                    title: language === 'en' ? 'Copied!' : 'Đã sao chép!',
+                    description: language === 'en' ? 'Link copied to clipboard.' : 'Liên kết đã được sao chép.',
+                  });
+                }}
+                data-testid="button-copy-harvest-link"
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          
+          <DialogFooter className="flex gap-2 sm:gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setHarvestSuccessModalOpen(false)}
+              data-testid="button-close-harvest-success"
+            >
+              {language === 'en' ? 'Close' : 'Đóng'}
+            </Button>
+            <Button
+              onClick={() => {
+                window.open(`/harvest/${createdHarvestPublicId}`, '_blank');
+              }}
+              data-testid="button-view-harvest-summary"
+            >
+              <ExternalLink className="h-4 w-4 mr-2" />
+              {language === 'en' ? 'View Summary' : 'Xem tóm tắt'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -730,7 +844,7 @@ export default function PondDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              {language === 'en' ? 'Recent Reports' : 'Báo cáo gần đây'}
+              {language === 'en' ? 'Raw Data & Feed, Mortality, Harvested Summary' : 'Dữ liệu thô & Tổng hợp Thức ăn, Hao hụt, Thu hoạch'}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -746,6 +860,7 @@ export default function PondDetailsPage() {
                       <TableHead>ADG</TableHead>
                       <TableHead>Feed</TableHead>
                       <TableHead>Mortality</TableHead>
+                      <TableHead>Harvested</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -757,6 +872,9 @@ export default function PondDetailsPage() {
                         <TableCell>{report.foodAmount.toFixed(1)}kg</TableCell>
                         <TableCell className={report.mortalityKg > 0.5 ? 'text-destructive' : ''}>
                           {report.mortalityKg.toFixed(2)}kg
+                        </TableCell>
+                        <TableCell className={(report.harvestedAmountKg || 0) > 0 ? 'text-green-600 dark:text-green-400 font-medium' : ''}>
+                          {(report.harvestedAmountKg || 0).toFixed(2)}kg
                         </TableCell>
                       </TableRow>
                     ))}

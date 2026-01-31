@@ -78,6 +78,7 @@ export interface IStorage {
   // Harvest operations
   getHarvests(): Promise<Harvest[]>;
   getHarvestsByPond(pondId: string): Promise<Harvest[]>;
+  getHarvestByPublicId(publicId: string): Promise<Harvest | null>;
   createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest>;
   
   // Audit Log operations
@@ -610,6 +611,11 @@ export class MemStorage implements IStorage {
     return Array.from(this.harvests.values())
       .filter(h => h.pondId === pondId)
       .sort((a, b) => new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime());
+  }
+
+  async getHarvestByPublicId(publicId: string): Promise<Harvest | null> {
+    const harvests = Array.from(this.harvests.values());
+    return harvests.find(h => h.publicId === publicId) || null;
   }
 
   async createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest> {

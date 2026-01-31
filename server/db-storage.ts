@@ -480,6 +480,11 @@ export class DatabaseStorage implements IStorage {
     return rows.map(this.mapHarvest);
   }
 
+  async getHarvestByPublicId(publicId: string): Promise<Harvest | null> {
+    const [harvest] = await db.select().from(harvestsTable).where(eq(harvestsTable.publicId, publicId));
+    return harvest ? this.mapHarvest(harvest) : null;
+  }
+
   async createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest> {
     const id = `harvest-${randomUUID()}`;
     const [newHarvest] = await db.insert(harvestsTable).values({
@@ -492,6 +497,18 @@ export class DatabaseStorage implements IStorage {
       notes: harvest.notes,
       harvestedBy: harvest.harvestedBy,
       harvestedAt: new Date(harvest.harvestedAt),
+      startDate: harvest.startDate,
+      endDate: harvest.endDate,
+      dateRangeType: harvest.dateRangeType,
+      totalFeedKg: harvest.totalFeedKg,
+      totalMortalityKg: harvest.totalMortalityKg,
+      biomassKg: harvest.biomassKg,
+      shrimpTypeKey: harvest.shrimpTypeKey,
+      dissolvedOxygen: harvest.dissolvedOxygen,
+      temperature: harvest.temperature,
+      pH: harvest.pH,
+      mediaUrls: harvest.mediaUrls,
+      publicId: harvest.publicId,
     }).returning();
     return this.mapHarvest(newHarvest);
   }
@@ -507,6 +524,18 @@ export class DatabaseStorage implements IStorage {
       notes: h.notes || undefined,
       harvestedBy: h.harvestedBy,
       harvestedAt: h.harvestedAt.toISOString(),
+      startDate: h.startDate || undefined,
+      endDate: h.endDate || undefined,
+      dateRangeType: h.dateRangeType as 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS' | 'CUSTOM' | undefined,
+      totalFeedKg: h.totalFeedKg || undefined,
+      totalMortalityKg: h.totalMortalityKg || undefined,
+      biomassKg: h.biomassKg || undefined,
+      shrimpTypeKey: h.shrimpTypeKey || undefined,
+      dissolvedOxygen: h.dissolvedOxygen || undefined,
+      temperature: h.temperature || undefined,
+      pH: h.pH || undefined,
+      mediaUrls: h.mediaUrls as Array<{ url: string; type: string; date: string }> || undefined,
+      publicId: h.publicId || undefined,
     };
   }
 

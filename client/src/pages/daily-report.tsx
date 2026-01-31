@@ -33,6 +33,7 @@ import { z } from 'zod';
 const extendedReportSchema = dailyReportSchema.extend({
   feedTypeKey: z.string().optional(),
   healthStatus: z.enum(['GOOD', 'OBSERVING', 'BAD']),
+  harvestedAmountKg: z.number().optional().default(0),
   treatments: z.array(z.object({
     typeKey: z.string(),
     dosage: z.number(),
@@ -78,6 +79,7 @@ export default function DailyReportPage() {
       feedTypeKey: '',
       healthStatus: 'GOOD',
       mortalityKg: 0,
+      harvestedAmountKg: 0,
       dissolvedOxygen: 6,
       temperature: 28,
       pH: 8,
@@ -327,118 +329,28 @@ export default function DailyReportPage() {
                     </FormItem>
                   )}
                 />
-              </CardContent>
-            </Card>
 
-            {/* Diagnoses Section */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Stethoscope className="h-5 w-5" />
-                    {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
-                  </CardTitle>
-                  <CardDescription>
-                    {language === 'en' ? 'Record any diseases or health issues' : 'Ghi nhận các bệnh hoặc vấn đề sức khỏe'}
-                  </CardDescription>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => appendDiagnosis({ typeKey: '', severity: 'LOW', notes: '' })}
-                  data-testid="button-add-diagnosis"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Diagnosis' : 'Thêm chẩn đoán'}
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {diagnosisFields.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-4">
-                    {language === 'en' ? 'No diagnoses recorded' : 'Chưa có chẩn đoán'}
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    {diagnosisFields.map((field, index) => (
-                      <div key={field.id} className="grid sm:grid-cols-4 gap-4 p-4 border rounded-lg">
-                        <FormField
-                          control={form.control}
-                          name={`diagnoses.${index}.typeKey`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{language === 'en' ? 'Disease' : 'Bệnh'}</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
-                                <FormControl>
-                                  <SelectTrigger data-testid={`select-diagnosis-type-${index}`}>
-                                    <SelectValue placeholder={language === 'en' ? 'Select disease' : 'Chọn bệnh'} />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {diagnosisTypes.map((type) => (
-                                    <SelectItem key={type.key} value={type.key}>
-                                      {language === 'en' ? type.nameEn : type.nameVi}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </FormItem>
-                          )}
+                <FormField
+                  control={form.control}
+                  name="harvestedAmountKg"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Harvested Amount (kg)' : 'Sản lượng thu hoạch (kg)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          {...field}
+                          value={field.value ?? 0}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-harvested-amount"
                         />
-                        <FormField
-                          control={form.control}
-                          name={`diagnoses.${index}.severity`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{language === 'en' ? 'Severity' : 'Mức độ'}</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
-                                <FormControl>
-                                  <SelectTrigger data-testid={`select-diagnosis-severity-${index}`}>
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  <SelectItem value="LOW">
-                                    <span className="text-blue-600">{language === 'en' ? 'Low' : 'Thấp'}</span>
-                                  </SelectItem>
-                                  <SelectItem value="MEDIUM">
-                                    <span className="text-yellow-600">{language === 'en' ? 'Medium' : 'Trung bình'}</span>
-                                  </SelectItem>
-                                  <SelectItem value="HIGH">
-                                    <span className="text-red-600">{language === 'en' ? 'High' : 'Cao'}</span>
-                                  </SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name={`diagnoses.${index}.notes`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
-                              <FormControl>
-                                <Input {...field} placeholder={language === 'en' ? 'Additional notes' : 'Ghi chú thêm'} />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                        <div className="flex items-end">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeDiagnosis(index)}
-                            className="text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 
@@ -474,7 +386,7 @@ export default function DailyReportPage() {
                   name="adgGPerDay"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('metrics.adg')} (g/day)</FormLabel>
+                      <FormLabel>{t('metrics.adg')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1054,6 +966,118 @@ export default function DailyReportPage() {
                     </FormItem>
                   )}
                 />
+              </CardContent>
+            </Card>
+
+            {/* Diagnoses Section */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Stethoscope className="h-5 w-5" />
+                    {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+                  </CardTitle>
+                  <CardDescription>
+                    {language === 'en' ? 'Record any diseases or health issues' : 'Ghi nhận các bệnh hoặc vấn đề sức khỏe'}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendDiagnosis({ typeKey: '', severity: 'LOW', notes: '' })}
+                  data-testid="button-add-diagnosis"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  {language === 'en' ? 'Add Diagnosis' : 'Thêm chẩn đoán'}
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {diagnosisFields.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    {language === 'en' ? 'No diagnoses recorded' : 'Chưa có chẩn đoán'}
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {diagnosisFields.map((field, index) => (
+                      <div key={field.id} className="grid sm:grid-cols-4 gap-4 p-4 border rounded-lg">
+                        <FormField
+                          control={form.control}
+                          name={`diagnoses.${index}.typeKey`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Disease' : 'Bệnh'}</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid={`select-diagnosis-type-${index}`}>
+                                    <SelectValue placeholder={language === 'en' ? 'Select disease' : 'Chọn bệnh'} />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {diagnosisTypes.map((type) => (
+                                    <SelectItem key={type.key} value={type.key}>
+                                      {language === 'en' ? type.nameEn : type.nameVi}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`diagnoses.${index}.severity`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Severity' : 'Mức độ'}</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid={`select-diagnosis-severity-${index}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="LOW">
+                                    <span className="text-blue-600">{language === 'en' ? 'Low' : 'Thấp'}</span>
+                                  </SelectItem>
+                                  <SelectItem value="MEDIUM">
+                                    <span className="text-yellow-600">{language === 'en' ? 'Medium' : 'Trung bình'}</span>
+                                  </SelectItem>
+                                  <SelectItem value="HIGH">
+                                    <span className="text-red-600">{language === 'en' ? 'High' : 'Cao'}</span>
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`diagnoses.${index}.notes`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder={language === 'en' ? 'Additional notes' : 'Ghi chú thêm'} />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                        <div className="flex items-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeDiagnosis(index)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
 

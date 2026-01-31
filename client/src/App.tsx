@@ -19,6 +19,7 @@ import CatalogsPage from "@/pages/catalogs";
 import AlertsPage from "@/pages/alerts";
 import AuditLogsPage from "@/pages/audit-logs";
 import SettingsPage from "@/pages/settings";
+import PublicHarvestPage from "@/pages/public-harvest";
 import NotFound from "@/pages/not-found";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -51,6 +52,7 @@ function AppRoutes() {
     <Switch>
       {/* Public routes */}
       <Route path="/auth/login" component={LoginPage} />
+      <Route path="/harvest/:publicId" component={PublicHarvestPage} />
 
       {/* Protected routes */}
       <Route path="/app">

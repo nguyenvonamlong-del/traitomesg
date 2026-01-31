@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import Uppy from "@uppy/core";
 import type { UppyFile, UploadResult } from "@uppy/core";
@@ -6,7 +6,18 @@ import DashboardModal from "@uppy/react/dashboard-modal";
 import "@uppy/core/css/style.min.css";
 import "@uppy/dashboard/css/style.min.css";
 import AwsS3 from "@uppy/aws-s3";
+import imageCompression from "browser-image-compression";
 import { Button } from "@/components/ui/button";
+
+const IMAGE_COMPRESSION_OPTIONS = {
+  maxSizeMB: 1,
+  maxWidthOrHeight: 1920,
+  useWebWorker: true,
+  fileType: "image/jpeg" as const,
+  initialQuality: 0.8,
+};
+
+const VIDEO_MAX_SIZE_MB = 50;
 
 interface UploadResponse {
   method: "PUT";
@@ -66,7 +77,7 @@ interface ObjectUploaderProps {
  */
 export function ObjectUploader({
   maxNumberOfFiles = 1,
-  maxFileSize = 10485760, // 10MB default
+  maxFileSize = 52428800, // 50MB default (videos can be larger)
   onGetUploadParameters,
   onComplete,
   buttonClassName,
@@ -74,8 +85,35 @@ export function ObjectUploader({
 }: ObjectUploaderProps) {
   const [showModal, setShowModal] = useState(false);
   const [filePathMap] = useState(() => new Map<string, string>());
-  const [uppy] = useState(() =>
-    new Uppy({
+  
+  const compressFile = useCallback(async (file: File): Promise<File> => {
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    
+    if (isImage) {
+      try {
+        console.log(`Compressing image: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`);
+        const compressedFile = await imageCompression(file, IMAGE_COMPRESSION_OPTIONS);
+        console.log(`Compressed to: ${(compressedFile.size / 1024 / 1024).toFixed(2)}MB`);
+        return compressedFile;
+      } catch (error) {
+        console.error('Image compression failed:', error);
+        return file;
+      }
+    }
+    
+    if (isVideo) {
+      const videoSizeMB = file.size / 1024 / 1024;
+      if (videoSizeMB > VIDEO_MAX_SIZE_MB) {
+        console.warn(`Video file ${file.name} is ${videoSizeMB.toFixed(2)}MB, exceeds ${VIDEO_MAX_SIZE_MB}MB limit`);
+      }
+    }
+    
+    return file;
+  }, []);
+  
+  const [uppy] = useState(() => {
+    const uppyInstance = new Uppy({
       restrictions: {
         maxNumberOfFiles,
         maxFileSize,
@@ -98,8 +136,23 @@ export function ObjectUploader({
       })
       .on("complete", (result) => {
         onComplete?.(result, filePathMap);
-      })
-  );
+      });
+      
+    uppyInstance.on('file-added', async (file) => {
+      if (file.data instanceof File) {
+        const compressedFile = await compressFile(file.data);
+        if (compressedFile !== file.data) {
+          uppyInstance.setFileState(file.id, {
+            data: compressedFile,
+            size: compressedFile.size,
+            type: compressedFile.type,
+          });
+        }
+      }
+    });
+    
+    return uppyInstance;
+  });
 
   return (
     <div>

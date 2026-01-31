@@ -108,6 +108,16 @@ Preferred communication style: Simple, everyday language.
 - Sessions expire after 7 days
 - Login creates session in database, logout deletes it
 
+### Enhanced Harvest Tracking (January 2026)
+- **Date Range Selection**: Three options when creating harvest - Since Last Harvest, Past 90 Days, Past 30 Days
+- **Aggregated Data**: Automatically calculates total feed, total mortality, biomass from daily reports within the date range
+- **Water Quality Snapshot**: Captures DO, temperature, pH from the latest report in the range
+- **Media Collection**: Collects photos and videos from daily reports to show growth progression
+- **Public Harvest Summary**: Shareable public page at `/harvest/:publicId` (no authentication required)
+- **QR Code Generation**: Uses qrcode.react library to generate scannable QR codes for harvest summaries
+- **Success Modal**: After recording harvest, shows QR code and copyable public link
+- **Harvest Schema Fields**: startDate, endDate, dateRangeType, totalFeedKg, totalMortalityKg, biomassKg, shrimpTypeKey, dissolvedOxygen, temperature, pH, mediaUrls, publicId
+
 ## External Dependencies
 
 ### Database
@@ -124,6 +134,7 @@ Preferred communication style: Simple, everyday language.
 - **embla-carousel-react**: Carousel component
 - **vaul**: Drawer component
 - **cmdk**: Command menu component
+- **qrcode.react**: QR code generation for harvest summaries
 
 ### Build Tools
 - **Vite**: Frontend build tool with React plugin

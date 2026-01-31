@@ -46,7 +46,7 @@ const alertRuleUpdateSchema = z.object({
 const sessionCache = new Map<string, { userId: string; username: string; role: string; expiresAt: Date }>();
 
 // Endpoints that don't require authentication (paths after /api prefix)
-const publicEndpoints = ['/auth/login', '/auth/logout'];
+const publicEndpoints = ['/auth/login', '/auth/logout', '/public/harvest/'];
 
 // Helper to get session (check cache first, then database)
 async function getSessionWithRole(sessionId: string): Promise<{ userId: string; username: string; role: string } | null> {
@@ -81,8 +81,8 @@ async function getSessionWithRole(sessionId: string): Promise<{ userId: string; 
 
 // Auth middleware for protected routes
 const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
-  // Skip auth for public endpoints
-  if (publicEndpoints.includes(req.path)) {
+  // Skip auth for public endpoints (exact match or prefix match)
+  if (publicEndpoints.some(ep => req.path === ep || req.path.startsWith(ep))) {
     return next();
   }
   
@@ -589,8 +589,72 @@ export async function registerRoutes(
       return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
     }
     
-    const { pondId, harvestType, methodType, amountKg, mortalityKg, notes } = result.data;
+    const { pondId, harvestType, methodType, amountKg, mortalityKg, notes, dateRangeType } = result.data;
     const user = (req as any).user;
+    
+    // Calculate date range based on dateRangeType
+    const endDate = new Date().toISOString().split('T')[0];
+    let startDate: string;
+    
+    if (dateRangeType === 'PAST_30_DAYS') {
+      const d = new Date();
+      d.setDate(d.getDate() - 30);
+      startDate = d.toISOString().split('T')[0];
+    } else if (dateRangeType === 'PAST_90_DAYS') {
+      const d = new Date();
+      d.setDate(d.getDate() - 90);
+      startDate = d.toISOString().split('T')[0];
+    } else {
+      // SINCE_LAST_HARVEST - find last harvest for this pond
+      const harvests = await storage.getHarvestsByPond(pondId);
+      if (harvests.length > 0) {
+        const lastHarvest = harvests.sort((a, b) => 
+          new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime()
+        )[0];
+        startDate = new Date(lastHarvest.harvestedAt).toISOString().split('T')[0];
+      } else {
+        // No previous harvest, default to 90 days ago
+        const d = new Date();
+        d.setDate(d.getDate() - 90);
+        startDate = d.toISOString().split('T')[0];
+      }
+    }
+    
+    // Get reports for the date range to calculate aggregated data
+    const reports = await storage.getDailyReportsByPond(pondId);
+    const reportsInRange = reports.filter(r => r.date >= startDate && r.date <= endDate);
+    
+    // Calculate aggregated data
+    let totalFeedKg = 0;
+    let totalMortalityKg = 0;
+    const mediaUrls: Array<{ url: string; type: string; date: string }> = [];
+    
+    reportsInRange.forEach(report => {
+      totalFeedKg += report.foodAmount || 0;
+      totalMortalityKg += report.mortalityKg || 0;
+      
+      // Collect media from attachments
+      if (report.attachments && Array.isArray(report.attachments)) {
+        report.attachments.forEach((attachment: any) => {
+          if (attachment.url) {
+            mediaUrls.push({
+              url: attachment.url,
+              type: attachment.type || 'image',
+              date: report.date,
+            });
+          }
+        });
+      }
+    });
+    
+    // Get water quality from latest report
+    const latestReport = reportsInRange.sort((a, b) => b.date.localeCompare(a.date))[0];
+    
+    // Get pond info for shrimp type
+    const pond = await storage.getPond(pondId);
+    
+    // Generate public ID for sharing
+    const publicId = `${pondId}-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 8)}`;
     
     const harvest = await storage.createHarvest({
       pondId,
@@ -601,6 +665,18 @@ export async function registerRoutes(
       notes: notes || undefined,
       harvestedBy: user?.username || 'system',
       harvestedAt: new Date().toISOString(),
+      startDate,
+      endDate,
+      dateRangeType,
+      totalFeedKg,
+      totalMortalityKg,
+      biomassKg: amountKg, // Use harvested amount as biomass
+      shrimpTypeKey: pond?.currentShrimpTypeKey || undefined,
+      dissolvedOxygen: latestReport?.dissolvedOxygen || undefined,
+      temperature: latestReport?.temperature || undefined,
+      pH: latestReport?.pH || undefined,
+      mediaUrls,
+      publicId,
     });
     
     // Create audit log
@@ -805,6 +881,63 @@ Respond helpfully about the farm status, water quality, growth metrics, or any o
         res.write(`data: ${JSON.stringify({ error: "Failed to process message" })}\n\n`);
         res.end();
       }
+    }
+  });
+
+  // Public harvest summary endpoint (no auth required)
+  app.get("/api/public/harvest/:publicId", async (req, res) => {
+    try {
+      const { publicId } = req.params;
+      const harvest = await storage.getHarvestByPublicId(publicId);
+      
+      if (!harvest) {
+        return res.status(404).json({ error: "Harvest summary not found" });
+      }
+      
+      // Get pond info for the harvest
+      const pond = await storage.getPond(harvest.pondId);
+      
+      // Get shrimp type info if available
+      let shrimpTypeName = harvest.shrimpTypeKey || 'Unknown';
+      if (harvest.shrimpTypeKey) {
+        const shrimpTypes = await storage.getShrimpTypes();
+        const shrimpType = shrimpTypes.find(st => st.key === harvest.shrimpTypeKey);
+        if (shrimpType) {
+          shrimpTypeName = shrimpType.name;
+        }
+      }
+      
+      // Calculate default photo/video counts (configurable later via settings)
+      const harvestSummaryPhotoCount = 5;
+      const harvestSummaryVideoCount = 2;
+      
+      // Filter media by type and limit counts
+      const photos = (harvest.mediaUrls || [])
+        .filter(m => m.type === 'image')
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, harvestSummaryPhotoCount);
+      
+      const videos = (harvest.mediaUrls || [])
+        .filter(m => m.type === 'video')
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, harvestSummaryVideoCount);
+      
+      return res.json({
+        harvest: {
+          ...harvest,
+          pondName: pond?.name || harvest.pondId,
+          shrimpTypeName,
+        },
+        media: {
+          photos,
+          videos,
+          photoCount: harvestSummaryPhotoCount,
+          videoCount: harvestSummaryVideoCount,
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching public harvest:", error);
+      return res.status(500).json({ error: "Failed to fetch harvest summary" });
     }
   });
 
