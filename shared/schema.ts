@@ -175,6 +175,21 @@ export const diagnosisTypesTable = pgTable("diagnosis_types", {
   description: text("description").notNull(),
 });
 
+export const harvestSummarySettingsTable = pgTable("harvest_summary_settings", {
+  id: varchar("id", { length: 50 }).primaryKey().default('default'),
+  maxPhotos: integer("max_photos").notNull().default(5),
+  maxVideos: integer("max_videos").notNull().default(2),
+  showTotalFeed: boolean("show_total_feed").notNull().default(true),
+  showTotalMortality: boolean("show_total_mortality").notNull().default(true),
+  showBiomass: boolean("show_biomass").notNull().default(true),
+  showWaterQuality: boolean("show_water_quality").notNull().default(true),
+  showShrimpType: boolean("show_shrimp_type").notNull().default(true),
+  showHarvestMethod: boolean("show_harvest_method").notNull().default(true),
+  showDateRange: boolean("show_date_range").notNull().default(true),
+  showNotes: boolean("show_notes").notNull().default(true),
+  mediaQuality: varchar("media_quality", { length: 20 }).notNull().default('low'),
+});
+
 export const auditLogsTable = pgTable("audit_logs", {
   id: varchar("id", { length: 100 }).primaryKey(),
   timestamp: timestamp("timestamp").notNull().defaultNow(),
@@ -429,6 +444,22 @@ export interface DiagnosisType {
   nameVi: string;
   symptoms: string;
   description: string;
+}
+
+// Harvest summary settings interface
+export interface HarvestSummarySettings {
+  id: string;
+  maxPhotos: number;
+  maxVideos: number;
+  showTotalFeed: boolean;
+  showTotalMortality: boolean;
+  showBiomass: boolean;
+  showWaterQuality: boolean;
+  showShrimpType: boolean;
+  showHarvestMethod: boolean;
+  showDateRange: boolean;
+  showNotes: boolean;
+  mediaQuality: 'low' | 'medium' | 'high';
 }
 
 // Audit log interface

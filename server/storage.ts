@@ -15,6 +15,7 @@ import type {
   TreatmentType,
   SupplementType,
   DiagnosisType,
+  HarvestSummarySettings,
   AuditLog,
   PondStatus,
   AlertSeverity,
@@ -74,6 +75,8 @@ export interface IStorage {
   getTreatmentTypes(): Promise<TreatmentType[]>;
   getSupplementTypes(): Promise<SupplementType[]>;
   getDiagnosisTypes(): Promise<DiagnosisType[]>;
+  getHarvestSummarySettings(): Promise<HarvestSummarySettings>;
+  updateHarvestSummarySettings(settings: Partial<HarvestSummarySettings>): Promise<HarvestSummarySettings>;
   
   // Harvest operations
   getHarvests(): Promise<Harvest[]>;
@@ -584,6 +587,30 @@ export class MemStorage implements IStorage {
   
   async getDiagnosisTypes(): Promise<DiagnosisType[]> {
     return diagnosisTypesCatalog;
+  }
+
+  private harvestSummarySettings: HarvestSummarySettings = {
+    id: 'default',
+    maxPhotos: 5,
+    maxVideos: 2,
+    showTotalFeed: true,
+    showTotalMortality: true,
+    showBiomass: true,
+    showWaterQuality: true,
+    showShrimpType: true,
+    showHarvestMethod: true,
+    showDateRange: true,
+    showNotes: true,
+    mediaQuality: 'low',
+  };
+
+  async getHarvestSummarySettings(): Promise<HarvestSummarySettings> {
+    return this.harvestSummarySettings;
+  }
+
+  async updateHarvestSummarySettings(settings: Partial<HarvestSummarySettings>): Promise<HarvestSummarySettings> {
+    this.harvestSummarySettings = { ...this.harvestSummarySettings, ...settings, id: 'default' };
+    return this.harvestSummarySettings;
   }
   
   // Audit Log operations

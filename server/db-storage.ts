@@ -16,6 +16,7 @@ import {
   treatmentTypesTable,
   supplementTypesTable,
   diagnosisTypesTable,
+  harvestSummarySettingsTable,
   auditLogsTable,
   sessionsTable,
 } from "@shared/schema";
@@ -35,6 +36,7 @@ import type {
   TreatmentType,
   SupplementType,
   DiagnosisType,
+  HarvestSummarySettings,
   AuditLog,
   Treatment,
   Supplement,
@@ -429,6 +431,38 @@ export class DatabaseStorage implements IStorage {
   async getDiagnosisTypes(): Promise<DiagnosisType[]> {
     const types = await db.select().from(diagnosisTypesTable);
     return types;
+  }
+
+  async getHarvestSummarySettings(): Promise<HarvestSummarySettings> {
+    const [settings] = await db.select().from(harvestSummarySettingsTable).limit(1);
+    if (!settings) {
+      const defaultSettings: HarvestSummarySettings = {
+        id: 'default',
+        maxPhotos: 5,
+        maxVideos: 2,
+        showTotalFeed: true,
+        showTotalMortality: true,
+        showBiomass: true,
+        showWaterQuality: true,
+        showShrimpType: true,
+        showHarvestMethod: true,
+        showDateRange: true,
+        showNotes: true,
+        mediaQuality: 'low',
+      };
+      await db.insert(harvestSummarySettingsTable).values(defaultSettings);
+      return defaultSettings;
+    }
+    return settings as HarvestSummarySettings;
+  }
+
+  async updateHarvestSummarySettings(settings: Partial<HarvestSummarySettings>): Promise<HarvestSummarySettings> {
+    const existing = await this.getHarvestSummarySettings();
+    const updated = { ...existing, ...settings, id: 'default' };
+    await db.update(harvestSummarySettingsTable)
+      .set(updated)
+      .where(eq(harvestSummarySettingsTable.id, 'default'));
+    return updated;
   }
 
   async getAuditLogs(): Promise<AuditLog[]> {

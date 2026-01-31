@@ -799,6 +799,16 @@ export async function registerRoutes(
     const types = await storage.getDiagnosisTypes();
     return res.json(types);
   });
+
+  app.get("/api/catalogs/harvest-summary-settings", async (req, res) => {
+    const settings = await storage.getHarvestSummarySettings();
+    return res.json(settings);
+  });
+
+  app.patch("/api/catalogs/harvest-summary-settings", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const settings = await storage.updateHarvestSummarySettings(req.body);
+    return res.json(settings);
+  });
   
   // Audit Log routes
   app.get("/api/audit-logs", async (req, res) => {
@@ -894,6 +904,9 @@ Respond helpfully about the farm status, water quality, growth metrics, or any o
         return res.status(404).json({ error: "Harvest summary not found" });
       }
       
+      // Get harvest summary settings
+      const settings = await storage.getHarvestSummarySettings();
+      
       // Get pond info for the harvest
       const pond = await storage.getPond(harvest.pondId);
       
@@ -903,36 +916,43 @@ Respond helpfully about the farm status, water quality, growth metrics, or any o
         const shrimpTypes = await storage.getShrimpTypes();
         const shrimpType = shrimpTypes.find(st => st.key === harvest.shrimpTypeKey);
         if (shrimpType) {
-          shrimpTypeName = shrimpType.name;
+          shrimpTypeName = shrimpType.nameEn;
         }
       }
       
-      // Calculate default photo/video counts (configurable later via settings)
-      const harvestSummaryPhotoCount = 5;
-      const harvestSummaryVideoCount = 2;
-      
-      // Filter media by type and limit counts
+      // Filter media by type and limit counts based on settings
       const photos = (harvest.mediaUrls || [])
         .filter(m => m.type === 'image')
         .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(0, harvestSummaryPhotoCount);
+        .slice(0, settings.maxPhotos);
       
       const videos = (harvest.mediaUrls || [])
         .filter(m => m.type === 'video')
         .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(0, harvestSummaryVideoCount);
+        .slice(0, settings.maxVideos);
       
       return res.json({
         harvest: {
           ...harvest,
-          pondName: pond?.name || harvest.pondId,
+          pondName: pond?.pondId || harvest.pondId,
           shrimpTypeName,
         },
         media: {
           photos,
           videos,
-          photoCount: harvestSummaryPhotoCount,
-          videoCount: harvestSummaryVideoCount,
+          photoCount: settings.maxPhotos,
+          videoCount: settings.maxVideos,
+        },
+        settings: {
+          showTotalFeed: settings.showTotalFeed,
+          showTotalMortality: settings.showTotalMortality,
+          showBiomass: settings.showBiomass,
+          showWaterQuality: settings.showWaterQuality,
+          showShrimpType: settings.showShrimpType,
+          showHarvestMethod: settings.showHarvestMethod,
+          showDateRange: settings.showDateRange,
+          showNotes: settings.showNotes,
+          mediaQuality: settings.mediaQuality,
         },
       });
     } catch (error) {

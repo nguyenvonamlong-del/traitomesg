@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/table';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
+import { HarvestHistory } from '@/components/harvest-history';
 import type { PondStatus } from '@shared/schema';
 
 const CHART_COLORS = [
@@ -897,6 +898,13 @@ export default function PondDetailsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Harvest History Section */}
+      <HarvestHistory 
+        pondId={pondId}
+        showPondColumn={false}
+        defaultOpen={true}
+      />
 
       {/* Raw Data Table */}
       <Card>

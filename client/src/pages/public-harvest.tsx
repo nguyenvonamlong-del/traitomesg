@@ -25,6 +25,18 @@ interface HarvestMedia {
   date: string;
 }
 
+interface HarvestSettings {
+  showTotalFeed: boolean;
+  showTotalMortality: boolean;
+  showBiomass: boolean;
+  showWaterQuality: boolean;
+  showShrimpType: boolean;
+  showHarvestMethod: boolean;
+  showDateRange: boolean;
+  showNotes: boolean;
+  mediaQuality: 'low' | 'medium' | 'high';
+}
+
 interface PublicHarvestData {
   harvest: {
     id: string;
@@ -56,6 +68,7 @@ interface PublicHarvestData {
     photoCount: number;
     videoCount: number;
   };
+  settings: HarvestSettings;
 }
 
 function formatDate(dateStr: string | undefined) {
@@ -165,7 +178,7 @@ export default function PublicHarvestPage() {
     );
   }
   
-  const { harvest, media } = data;
+  const { harvest, media, settings } = data;
   
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background p-4 md:p-8">
@@ -179,13 +192,15 @@ export default function PublicHarvestPage() {
               Harvest Summary
             </CardTitle>
             <p className="text-muted-foreground">
-              {harvest.pondName} - {harvest.shrimpTypeName}
+              {harvest.pondName}{settings.showShrimpType && ` - ${harvest.shrimpTypeName}`}
             </p>
             <div className="flex justify-center gap-2 mt-3">
               <Badge variant={harvest.harvestType === 'COMPLETE' ? 'default' : 'secondary'}>
                 {harvest.harvestType} Harvest
               </Badge>
-              <Badge variant="outline">{harvest.methodType}</Badge>
+              {settings.showHarvestMethod && (
+                <Badge variant="outline">{harvest.methodType}</Badge>
+              )}
             </div>
           </CardHeader>
           
@@ -195,66 +210,78 @@ export default function PublicHarvestPage() {
             <div className="flex flex-col md:flex-row gap-6 items-start">
               <div className="flex-1 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <StatCard 
-                    icon={Calendar} 
-                    label="Start Date" 
-                    value={formatDate(harvest.startDate)} 
-                  />
-                  <StatCard 
-                    icon={Calendar} 
-                    label="Harvest Date" 
-                    value={formatDate(harvest.endDate || harvest.harvestedAt)} 
-                  />
+                  {settings.showDateRange && (
+                    <>
+                      <StatCard 
+                        icon={Calendar} 
+                        label="Start Date" 
+                        value={formatDate(harvest.startDate)} 
+                      />
+                      <StatCard 
+                        icon={Calendar} 
+                        label="Harvest Date" 
+                        value={formatDate(harvest.endDate || harvest.harvestedAt)} 
+                      />
+                    </>
+                  )}
                   <StatCard 
                     icon={Scale} 
                     label="Harvested Amount" 
                     value={harvest.amountKg} 
                     unit="kg" 
                   />
-                  <StatCard 
-                    icon={Utensils} 
-                    label="Total Feed" 
-                    value={harvest.totalFeedKg?.toFixed(1)} 
-                    unit="kg" 
-                  />
-                  <StatCard 
-                    icon={AlertTriangle} 
-                    label="Total Mortality" 
-                    value={harvest.totalMortalityKg?.toFixed(1)} 
-                    unit="kg" 
-                  />
-                  <StatCard 
-                    icon={Scale} 
-                    label="Biomass" 
-                    value={harvest.biomassKg?.toFixed(1)} 
-                    unit="kg" 
-                  />
+                  {settings.showTotalFeed && (
+                    <StatCard 
+                      icon={Utensils} 
+                      label="Total Feed" 
+                      value={harvest.totalFeedKg?.toFixed(1)} 
+                      unit="kg" 
+                    />
+                  )}
+                  {settings.showTotalMortality && (
+                    <StatCard 
+                      icon={AlertTriangle} 
+                      label="Total Mortality" 
+                      value={harvest.totalMortalityKg?.toFixed(1)} 
+                      unit="kg" 
+                    />
+                  )}
+                  {settings.showBiomass && (
+                    <StatCard 
+                      icon={Scale} 
+                      label="Biomass" 
+                      value={harvest.biomassKg?.toFixed(1)} 
+                      unit="kg" 
+                    />
+                  )}
                 </div>
                 
-                <div className="space-y-2">
-                  <h3 className="font-medium">Water Quality at Harvest</h3>
-                  <div className="grid grid-cols-3 gap-3">
-                    <StatCard 
-                      icon={Droplets} 
-                      label="DO" 
-                      value={harvest.dissolvedOxygen?.toFixed(1)} 
-                      unit="mg/L" 
-                    />
-                    <StatCard 
-                      icon={Thermometer} 
-                      label="Temp" 
-                      value={harvest.temperature?.toFixed(1)} 
-                      unit="°C" 
-                    />
-                    <StatCard 
-                      icon={FlaskConical} 
-                      label="pH" 
-                      value={harvest.pH?.toFixed(1)} 
-                    />
+                {settings.showWaterQuality && (
+                  <div className="space-y-2">
+                    <h3 className="font-medium">Water Quality at Harvest</h3>
+                    <div className="grid grid-cols-3 gap-3">
+                      <StatCard 
+                        icon={Droplets} 
+                        label="DO" 
+                        value={harvest.dissolvedOxygen?.toFixed(1)} 
+                        unit="mg/L" 
+                      />
+                      <StatCard 
+                        icon={Thermometer} 
+                        label="Temp" 
+                        value={harvest.temperature?.toFixed(1)} 
+                        unit="°C" 
+                      />
+                      <StatCard 
+                        icon={FlaskConical} 
+                        label="pH" 
+                        value={harvest.pH?.toFixed(1)} 
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
                 
-                {harvest.notes && (
+                {settings.showNotes && harvest.notes && (
                   <div className="p-4 bg-muted/50 rounded-lg">
                     <h3 className="font-medium mb-2">Notes</h3>
                     <p className="text-muted-foreground">{harvest.notes}</p>

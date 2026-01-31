@@ -34,6 +34,7 @@ import { useAppData } from '@/contexts/app-data-context';
 import { useAuth } from '@/contexts/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { TransferPondModal } from '@/components/transfer-pond-modal';
+import { HarvestHistory } from '@/components/harvest-history';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { pondCreateSchema, type Pond, type PondStatus } from '@shared/schema';
 import { z } from 'zod';
@@ -531,6 +532,12 @@ export default function PondsPage() {
           })}
         </div>
       )}
+
+      {/* Harvest History Section */}
+      <HarvestHistory 
+        showPondColumn={true}
+        defaultOpen={false}
+      />
 
       {/* Transfer Modal */}
       <TransferPondModal
