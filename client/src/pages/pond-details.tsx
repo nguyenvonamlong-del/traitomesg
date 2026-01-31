@@ -70,7 +70,110 @@ export default function PondDetailsPage() {
   const [harvestMortality, setHarvestMortality] = useState('');
   const [harvestNotes, setHarvestNotes] = useState('');
 
-  if (!match || !params?.pondId) {
+  // Define pondId early for use in hooks (will be empty string if not matched)
+  const pondId = params?.pondId || '';
+  
+  // Compute derived data (needed for hooks below)
+  const pond = ponds.find((p) => p.pondId === pondId);
+  const sensor = pondId ? getLatestSensorReading(pondId) : undefined;
+  const reports = pondId ? getPondReports(pondId) : [];
+  const pondDiagnoses = diagnoses.filter((d) => d.pondId === pondId);
+  const transfers = pondTransfers.filter(
+    (t) => t.sourcePondId === pondId || t.destinationPondId === pondId
+  );
+
+  // Harvest mutation - must be before any early returns
+  const harvestMutation = useMutation({
+    mutationFn: async (data: { pondId: string; harvestType: 'PARTIAL' | 'COMPLETE'; methodType: string; amountKg: number; mortalityKg: number; notes?: string }) => {
+      return apiRequest('POST', '/api/harvests', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/harvests'] });
+      setHarvestModalOpen(false);
+      setHarvestType('PARTIAL');
+      setHarvestMethod('');
+      setHarvestAmount('');
+      setHarvestMortality('');
+      setHarvestNotes('');
+      toast({
+        title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
+        description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Get all ponds with reports for comparison - hook must be before early returns
+  const pondsWithReports = useMemo(() => {
+    const pondIds = new Set(dailyReports.map((r) => r.pondId));
+    return Array.from(pondIds).filter(id => id !== pondId).sort();
+  }, [dailyReports, pondId]);
+
+  // All selected ponds (current + comparison)
+  const allSelectedPonds = useMemo(() => [pondId, ...comparePonds], [pondId, comparePonds]);
+
+  // Filter reports for selected ponds
+  const filteredReports = useMemo(() => {
+    return dailyReports.filter((r) => allSelectedPonds.includes(r.pondId));
+  }, [dailyReports, allSelectedPonds]);
+
+  // Prepare chart data
+  const chartData = useMemo(() => {
+    const docMap = new Map<number, Record<string, number>>();
+
+    filteredReports.forEach((report) => {
+      if (!docMap.has(report.doc)) {
+        docMap.set(report.doc, { doc: report.doc });
+      }
+      const entry = docMap.get(report.doc)!;
+      
+      const metrics = ['sizeG', 'adgGPerDay', 'foodAmount', 'mortalityKg', 'temperature', 'dissolvedOxygen', 'pH'];
+      metrics.forEach((metric) => {
+        if (selectedMetrics.includes(metric)) {
+          const value = report[metric as keyof typeof report];
+          if (typeof value === 'number') {
+            entry[`${report.pondId}_${metric}`] = value;
+          }
+        }
+      });
+    });
+
+    return Array.from(docMap.values()).sort((a, b) => a.doc - b.doc);
+  }, [filteredReports, selectedMetrics]);
+
+  // Get diagnosis events for reference lines
+  const diagnosisEvents = useMemo(() => {
+    const events: Array<{ doc: number; pondId: string; typeKey: string; severity: string }> = [];
+    
+    pondDiagnoses.forEach((d) => {
+      if (selectedDiagnoses.includes(d.typeKey)) {
+        events.push({
+          doc: d.doc,
+          pondId: d.pondId,
+          typeKey: d.typeKey,
+          severity: d.severity,
+        });
+      }
+    });
+    
+    return events;
+  }, [pondDiagnoses, selectedDiagnoses]);
+
+  // Get diagnoses for selected ponds
+  const relevantDiagnoses = useMemo(() => {
+    return diagnoses.filter(
+      (d) => allSelectedPonds.includes(d.pondId) && selectedDiagnoses.includes(d.typeKey)
+    );
+  }, [diagnoses, allSelectedPonds, selectedDiagnoses]);
+
+  // Early returns AFTER all hooks
+  if (!match || !pondId) {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">{t('common.noData')}</p>
@@ -80,15 +183,6 @@ export default function PondDetailsPage() {
       </div>
     );
   }
-
-  const pondId = params.pondId;
-  const pond = ponds.find((p) => p.pondId === pondId);
-  const sensor = getLatestSensorReading(pondId);
-  const reports = getPondReports(pondId);
-  const pondDiagnoses = diagnoses.filter((d) => d.pondId === pondId);
-  const transfers = pondTransfers.filter(
-    (t) => t.sourcePondId === pondId || t.destinationPondId === pondId
-  );
 
   if (!pond) {
     return (
@@ -123,33 +217,6 @@ export default function PondDetailsPage() {
     }
   };
 
-  // Harvest mutation
-  const harvestMutation = useMutation({
-    mutationFn: async (data: { pondId: string; harvestType: 'PARTIAL' | 'COMPLETE'; methodType: string; amountKg: number; mortalityKg: number; notes?: string }) => {
-      return apiRequest('POST', '/api/harvests', data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/harvests'] });
-      setHarvestModalOpen(false);
-      setHarvestType('PARTIAL');
-      setHarvestMethod('');
-      setHarvestAmount('');
-      setHarvestMortality('');
-      setHarvestNotes('');
-      toast({
-        title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
-        description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
-        description: error.message,
-        variant: 'destructive',
-      });
-    },
-  });
-
   const handleHarvestSubmit = () => {
     if (!harvestMethod || !harvestAmount) {
       toast({
@@ -179,48 +246,6 @@ export default function PondDetailsPage() {
     { key: 'dissolvedOxygen', label: t('metrics.dissolvedOxygen') },
     { key: 'pH', label: t('metrics.pH') },
   ];
-
-  // Get all ponds with reports for comparison
-  const pondsWithReports = useMemo(() => {
-    const pondIds = new Set(dailyReports.map((r) => r.pondId));
-    return Array.from(pondIds).filter(id => id !== pondId).sort();
-  }, [dailyReports, pondId]);
-
-  // All selected ponds (current + comparison)
-  const allSelectedPonds = useMemo(() => [pondId, ...comparePonds], [pondId, comparePonds]);
-
-  // Filter reports for selected ponds
-  const filteredReports = useMemo(() => {
-    return dailyReports.filter((r) => allSelectedPonds.includes(r.pondId));
-  }, [dailyReports, allSelectedPonds]);
-
-  // Prepare chart data
-  const chartData = useMemo(() => {
-    const docMap = new Map<number, Record<string, number>>();
-
-    filteredReports.forEach((report) => {
-      if (!docMap.has(report.doc)) {
-        docMap.set(report.doc, { doc: report.doc });
-      }
-      const entry = docMap.get(report.doc)!;
-      
-      selectedMetrics.forEach((metric) => {
-        const value = report[metric as keyof typeof report];
-        if (typeof value === 'number') {
-          entry[`${report.pondId}_${metric}`] = value;
-        }
-      });
-    });
-
-    return Array.from(docMap.values()).sort((a, b) => a.doc - b.doc);
-  }, [filteredReports, selectedMetrics]);
-
-  // Get diagnoses for selected ponds
-  const relevantDiagnoses = useMemo(() => {
-    return diagnoses.filter(
-      (d) => allSelectedPonds.includes(d.pondId) && selectedDiagnoses.includes(d.typeKey)
-    );
-  }, [diagnoses, allSelectedPonds, selectedDiagnoses]);
 
   // Toggle functions
   const toggleMetric = (metric: string) => {
