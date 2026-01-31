@@ -10,6 +10,7 @@ import {
   Bell,
   ClipboardList,
   Settings,
+  HelpCircle,
   LogOut,
   Menu,
   X,
@@ -67,6 +68,7 @@ function SidebarNav() {
     { path: '/app/alerts', label: t('nav.alerts'), icon: Bell, permission: 'edit_alerts' as const },
     { path: '/app/audit-logs', label: t('nav.auditLogs'), icon: ClipboardList, permission: 'view_audit' as const },
     { path: '/app/settings', label: t('nav.settings'), icon: Settings, permission: null },
+    { path: '/app/orientation', label: t('nav.orientation'), icon: HelpCircle, permission: null },
   ];
 
   const filteredNavItems = navItems.filter(
@@ -248,6 +250,7 @@ function MobileNav() {
     { path: '/app/alerts', label: t('nav.alerts'), icon: Bell, permission: 'edit_alerts' as const },
     { path: '/app/audit-logs', label: t('nav.auditLogs'), icon: ClipboardList, permission: 'view_audit' as const },
     { path: '/app/settings', label: t('nav.settings'), icon: Settings, permission: null },
+    { path: '/app/orientation', label: t('nav.orientation'), icon: HelpCircle, permission: null },
   ];
 
   const filteredNavItems = navItems.filter(

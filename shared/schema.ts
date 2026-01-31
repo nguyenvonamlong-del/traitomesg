@@ -615,6 +615,7 @@ export type TranslationKey =
   | 'nav.alerts'
   | 'nav.auditLogs'
   | 'nav.settings'
+  | 'nav.orientation'
   | 'nav.logout'
   | 'auth.login'
   | 'auth.username'

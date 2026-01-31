@@ -80,6 +80,29 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (January 2026)
 
+### Inventory Page
+- Track feed, treatment, and supplement usage across all ponds
+- Summary cards showing total feed used (kg), treatment applications, supplement applications
+- Date range filtering: Last 7/30/90 days or custom date range
+- Pond filtering with select all/clear functionality
+- Tabbed interface for Feed, Treatments, and Supplements usage details
+- Bilingual support (English/Vietnamese)
+
+### Help Guide / Orientation Page
+- **Protected Help Guide** (`/app/orientation`): Comprehensive feature guide for logged-in users
+- **Public Help Guide** (`/guide`): Publicly accessible orientation page for anyone
+- Role-based permissions explained with descriptions
+- Feature sections with accordion-style expandable details
+- Quick tips for language toggle, dark mode, chatbot usage
+- Getting started checklist for new users
+- Bilingual support with language toggle on public page
+
+### Enhanced Chatbot
+- Added inventory data access: Ask about "inventory", "feed usage", "treatment usage", "supplement usage"
+- Shows feed usage (kg) by type for last 30 days
+- Shows treatment and supplement application counts
+- Updated default help message and suggestions
+
 ### Pond CRUD Operations
 - Admin and Manager roles can create new ponds with duplicate ID checking
 - Edit pond ID, name, status, and shrimp type via modal interface

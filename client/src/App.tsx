@@ -20,6 +20,8 @@ import InventoryPage from "@/pages/inventory";
 import AlertsPage from "@/pages/alerts";
 import AuditLogsPage from "@/pages/audit-logs";
 import SettingsPage from "@/pages/settings";
+import OrientationPage from "@/pages/orientation";
+import PublicOrientationPage from "@/pages/public-orientation";
 import PublicHarvestPage from "@/pages/public-harvest";
 import NotFound from "@/pages/not-found";
 
@@ -53,6 +55,7 @@ function AppRoutes() {
     <Switch>
       {/* Public routes */}
       <Route path="/auth/login" component={LoginPage} />
+      <Route path="/guide" component={PublicOrientationPage} />
       <Route path="/harvest/:publicId" component={PublicHarvestPage} />
 
       {/* Protected routes */}
@@ -132,6 +135,14 @@ function AppRoutes() {
         <ProtectedRoute>
           <MainLayout>
             <SettingsPage />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/app/orientation">
+        <ProtectedRoute>
+          <MainLayout>
+            <OrientationPage />
           </MainLayout>
         </ProtectedRoute>
       </Route>
