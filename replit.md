@@ -1,5 +1,18 @@
 # Shrimp Farm Operations Management System
 
+## Version History
+
+### V1.0 - Fresh Snapshot (January 2026)
+**Clean database state** - No pond or daily report data
+- Users table: Contains admin, manager, employee accounts
+- Alerts table: Contains alert configurations
+- All other tables: Empty (ponds, daily_reports, sensor_readings, harvests, etc.)
+- Ready for production data entry
+
+**To restore to this state**, use the SQL cleanup queries to delete all data except users and alerts tables.
+
+---
+
 ## Pending Tasks (Reminder)
 
 **Set up Alert Notifications (Plivo + Resend)**
