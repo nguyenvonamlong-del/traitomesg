@@ -71,6 +71,18 @@ export const pondTransfersTable = pgTable("pond_transfers", {
   transferredAt: timestamp("transferred_at").notNull().defaultNow(),
 });
 
+export const harvestsTable = pgTable("harvests", {
+  id: varchar("id", { length: 100 }).primaryKey(),
+  pondId: varchar("pond_id", { length: 10 }).notNull(),
+  harvestType: varchar("harvest_type", { length: 20 }).notNull(), // PARTIAL or COMPLETE
+  methodType: varchar("method_type", { length: 50 }).notNull(),
+  amountKg: real("amount_kg").notNull(),
+  mortalityKg: real("mortality_kg").notNull().default(0),
+  notes: text("notes"),
+  harvestedBy: varchar("harvested_by", { length: 50 }).notNull(),
+  harvestedAt: timestamp("harvested_at").notNull().defaultNow(),
+});
+
 export const alertsTable = pgTable("alerts", {
   id: varchar("id", { length: 100 }).primaryKey(),
   type: varchar("type", { length: 50 }).notNull(),
@@ -290,6 +302,22 @@ export interface PondTransfer {
   transferredAt: string;
 }
 
+// Harvest type
+export type HarvestType = 'PARTIAL' | 'COMPLETE';
+
+// Harvest interface
+export interface Harvest {
+  id: string;
+  pondId: string;
+  harvestType: HarvestType;
+  methodType: string;
+  amountKg: number;
+  mortalityKg: number;
+  notes?: string;
+  harvestedBy: string;
+  harvestedAt: string;
+}
+
 // Alert interface
 export interface Alert {
   id: string;
@@ -479,6 +507,17 @@ export const pondTransferSchema = z.object({
 });
 
 export type PondTransferInput = z.infer<typeof pondTransferSchema>;
+
+export const harvestSchema = z.object({
+  pondId: z.string().min(1, "Pond is required"),
+  harvestType: z.enum(['PARTIAL', 'COMPLETE']),
+  methodType: z.string().min(1, "Method type is required"),
+  amountKg: z.number().min(0.1, "Amount must be at least 0.1 kg"),
+  mortalityKg: z.number().min(0, "Mortality must be positive").default(0),
+  notes: z.string().optional(),
+});
+
+export type HarvestInput = z.infer<typeof harvestSchema>;
 
 export const alertRuleSchema = z.object({
   field: z.string().min(1, "Field is required"),

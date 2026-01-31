@@ -1,11 +1,20 @@
 import { useState, useMemo } from 'react';
 import { useRoute, Link } from 'wouter';
-import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill } from 'lucide-react';
+import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Scissors, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import { useAuth } from '@/contexts/auth-context';
 import {
   LineChart,
   Line,
@@ -41,6 +50,9 @@ export default function PondDetailsPage() {
   const [match, params] = useRoute('/app/ponds/:pondId');
   const { t, language } = useLanguage();
   const { ponds, dailyReports, getLatestSensorReading, getPondReports, diagnoses, pondTransfers, diagnosisTypes, treatmentTypes, supplementTypes } = useAppData();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   
   // Trending Analysis state
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(['sizeG', 'adgGPerDay']);
@@ -49,6 +61,14 @@ export default function PondDetailsPage() {
   const [selectedSupplements, setSelectedSupplements] = useState<string[]>([]);
   const [showDiagnoses, setShowDiagnoses] = useState(true);
   const [comparePonds, setComparePonds] = useState<string[]>([]);
+  
+  // Harvest modal state
+  const [harvestModalOpen, setHarvestModalOpen] = useState(false);
+  const [harvestType, setHarvestType] = useState<'PARTIAL' | 'COMPLETE'>('PARTIAL');
+  const [harvestMethod, setHarvestMethod] = useState('');
+  const [harvestAmount, setHarvestAmount] = useState('');
+  const [harvestMortality, setHarvestMortality] = useState('');
+  const [harvestNotes, setHarvestNotes] = useState('');
 
   if (!match || !params?.pondId) {
     return (
@@ -101,6 +121,52 @@ export default function PondDetailsPage() {
       case 'BAD':
         return t('status.bad');
     }
+  };
+
+  // Harvest mutation
+  const harvestMutation = useMutation({
+    mutationFn: async (data: { pondId: string; harvestType: 'PARTIAL' | 'COMPLETE'; methodType: string; amountKg: number; mortalityKg: number; notes?: string }) => {
+      return apiRequest('POST', '/api/harvests', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/harvests'] });
+      setHarvestModalOpen(false);
+      setHarvestType('PARTIAL');
+      setHarvestMethod('');
+      setHarvestAmount('');
+      setHarvestMortality('');
+      setHarvestNotes('');
+      toast({
+        title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
+        description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleHarvestSubmit = () => {
+    if (!harvestMethod || !harvestAmount) {
+      toast({
+        title: language === 'en' ? 'Missing Fields' : 'Thiếu thông tin',
+        description: language === 'en' ? 'Please fill in all required fields.' : 'Vui lòng điền đầy đủ thông tin.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    harvestMutation.mutate({
+      pondId,
+      harvestType,
+      methodType: harvestMethod,
+      amountKg: parseFloat(harvestAmount) || 0,
+      mortalityKg: parseFloat(harvestMortality) || 0,
+      notes: harvestNotes || undefined,
+    });
   };
 
   // Metrics definition
@@ -205,12 +271,130 @@ export default function PondDetailsPage() {
             {t('ponds.zone')} {pond.groupZone} • {pond.shrimpType}
           </p>
         </div>
-        <Button asChild className="gradient-bg border-0">
-          <Link href="/app/daily-report">
-            {language === 'en' ? 'Add Report' : 'Thêm báo cáo'}
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={() => setHarvestModalOpen(true)}
+            data-testid="button-harvest"
+          >
+            <Scissors className="h-4 w-4 mr-2" />
+            {language === 'en' ? 'Harvest' : 'Thu hoạch'}
+          </Button>
+          <Button asChild className="gradient-bg border-0">
+            <Link href="/app/daily-report">
+              {language === 'en' ? 'Add Report' : 'Thêm báo cáo'}
+            </Link>
+          </Button>
+        </div>
       </div>
+
+      {/* Harvest Modal */}
+      <Dialog open={harvestModalOpen} onOpenChange={setHarvestModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}</DialogTitle>
+            <DialogDescription>
+              {language === 'en' 
+                ? `Record harvest data for pond ${pond.pondId}` 
+                : `Ghi nhận dữ liệu thu hoạch cho ao ${pond.pondId}`}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
+              <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
+                <SelectTrigger data-testid="select-harvest-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PARTIAL" data-testid="option-partial">
+                    {language === 'en' ? 'Partial Harvest' : 'Thu hoạch một phần'}
+                  </SelectItem>
+                  <SelectItem value="COMPLETE" data-testid="option-complete">
+                    {language === 'en' ? 'Complete Harvest' : 'Thu hoạch toàn bộ'}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Method Type' : 'Phương pháp'}</Label>
+              <Select value={harvestMethod} onValueChange={setHarvestMethod}>
+                <SelectTrigger data-testid="select-harvest-method">
+                  <SelectValue placeholder={language === 'en' ? 'Select method...' : 'Chọn phương pháp...'} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NET" data-testid="option-net">
+                    {language === 'en' ? 'Net' : 'Lưới'}
+                  </SelectItem>
+                  <SelectItem value="DRAIN" data-testid="option-drain">
+                    {language === 'en' ? 'Drain' : 'Xả nước'}
+                  </SelectItem>
+                  <SelectItem value="PUMP" data-testid="option-pump">
+                    {language === 'en' ? 'Pump' : 'Bơm'}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Amount (kg)' : 'Khối lượng (kg)'} *</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={harvestAmount}
+                onChange={(e) => setHarvestAmount(e.target.value)}
+                placeholder="0.0"
+                data-testid="input-harvest-amount"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Mortality (kg)' : 'Hao hụt (kg)'}</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={harvestMortality}
+                onChange={(e) => setHarvestMortality(e.target.value)}
+                placeholder="0.0"
+                data-testid="input-harvest-mortality"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Notes' : 'Ghi chú'}</Label>
+              <Textarea
+                value={harvestNotes}
+                onChange={(e) => setHarvestNotes(e.target.value)}
+                placeholder={language === 'en' ? 'Additional notes...' : 'Ghi chú thêm...'}
+                rows={3}
+                data-testid="textarea-harvest-notes"
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setHarvestModalOpen(false)}
+              data-testid="button-cancel-harvest"
+            >
+              {language === 'en' ? 'Cancel' : 'Hủy'}
+            </Button>
+            <Button 
+              onClick={handleHarvestSubmit}
+              disabled={harvestMutation.isPending}
+              data-testid="button-submit-harvest"
+            >
+              {harvestMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {language === 'en' ? 'Save Harvest' : 'Lưu thu hoạch'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Pond Info & Sensor Cards */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

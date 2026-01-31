@@ -7,6 +7,7 @@ import {
   sensorReadingsTable,
   dailyReportsTable,
   pondTransfersTable,
+  harvestsTable,
   alertsTable,
   alertRulesTable,
   diagnosesTable,
@@ -25,6 +26,7 @@ import type {
   SensorReading,
   DailyReportData,
   PondTransfer,
+  Harvest,
   Alert,
   AlertRule,
   Diagnosis,
@@ -464,6 +466,47 @@ export class DatabaseStorage implements IStorage {
       entityType: newLog.entityType,
       entityId: newLog.entityId,
       changes: newLog.changes as Record<string, { old: unknown; new: unknown }>,
+    };
+  }
+
+  // Harvest operations
+  async getHarvests(): Promise<Harvest[]> {
+    const rows = await db.select().from(harvestsTable).orderBy(desc(harvestsTable.harvestedAt));
+    return rows.map(this.mapHarvest);
+  }
+
+  async getHarvestsByPond(pondId: string): Promise<Harvest[]> {
+    const rows = await db.select().from(harvestsTable).where(eq(harvestsTable.pondId, pondId)).orderBy(desc(harvestsTable.harvestedAt));
+    return rows.map(this.mapHarvest);
+  }
+
+  async createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest> {
+    const id = `harvest-${randomUUID()}`;
+    const [newHarvest] = await db.insert(harvestsTable).values({
+      id,
+      pondId: harvest.pondId,
+      harvestType: harvest.harvestType,
+      methodType: harvest.methodType,
+      amountKg: harvest.amountKg,
+      mortalityKg: harvest.mortalityKg,
+      notes: harvest.notes,
+      harvestedBy: harvest.harvestedBy,
+      harvestedAt: new Date(harvest.harvestedAt),
+    }).returning();
+    return this.mapHarvest(newHarvest);
+  }
+
+  private mapHarvest(h: typeof harvestsTable.$inferSelect): Harvest {
+    return {
+      id: h.id,
+      pondId: h.pondId,
+      harvestType: h.harvestType as 'PARTIAL' | 'COMPLETE',
+      methodType: h.methodType,
+      amountKg: h.amountKg,
+      mortalityKg: h.mortalityKg,
+      notes: h.notes || undefined,
+      harvestedBy: h.harvestedBy,
+      harvestedAt: h.harvestedAt.toISOString(),
     };
   }
 

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { loginSchema, dailyReportSchema, pondTransferSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema, userCreateSchema, userUpdateSchema, passwordResetSchema } from "@shared/schema";
+import { loginSchema, dailyReportSchema, pondTransferSchema, harvestSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema, userCreateSchema, userUpdateSchema, passwordResetSchema } from "@shared/schema";
 import { z } from "zod";
 
 // Bulk report schema
@@ -569,6 +569,56 @@ export async function registerRoutes(
     });
     
     return res.status(201).json(transfer);
+  });
+  
+  // Harvest routes
+  app.get("/api/harvests", async (req, res) => {
+    const harvests = await storage.getHarvests();
+    return res.json(harvests);
+  });
+
+  app.get("/api/harvests/:pondId", async (req, res) => {
+    const harvests = await storage.getHarvestsByPond(req.params.pondId);
+    return res.json(harvests);
+  });
+  
+  app.post("/api/harvests", async (req, res) => {
+    const result = harvestSchema.safeParse(req.body);
+    
+    if (!result.success) {
+      return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
+    }
+    
+    const { pondId, harvestType, methodType, amountKg, mortalityKg, notes } = result.data;
+    const user = (req as any).user;
+    
+    const harvest = await storage.createHarvest({
+      pondId,
+      harvestType,
+      methodType,
+      amountKg,
+      mortalityKg: mortalityKg || 0,
+      notes: notes || undefined,
+      harvestedBy: user?.username || 'system',
+      harvestedAt: new Date().toISOString(),
+    });
+    
+    // Create audit log
+    await storage.createAuditLog({
+      timestamp: new Date().toISOString(),
+      userId: user?.userId || 'system',
+      username: user?.username || 'system',
+      action: 'CREATE',
+      entityType: 'Harvest',
+      entityId: harvest.id,
+      changes: {
+        pondId: { old: null, new: pondId },
+        harvestType: { old: null, new: harvestType },
+        amountKg: { old: null, new: amountKg },
+      },
+    });
+    
+    return res.status(201).json(harvest);
   });
   
   // Alert routes

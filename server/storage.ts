@@ -6,6 +6,7 @@ import type {
   SensorReading,
   DailyReportData,
   PondTransfer,
+  Harvest,
   Alert,
   AlertRule,
   Diagnosis,
@@ -73,6 +74,11 @@ export interface IStorage {
   getTreatmentTypes(): Promise<TreatmentType[]>;
   getSupplementTypes(): Promise<SupplementType[]>;
   getDiagnosisTypes(): Promise<DiagnosisType[]>;
+  
+  // Harvest operations
+  getHarvests(): Promise<Harvest[]>;
+  getHarvestsByPond(pondId: string): Promise<Harvest[]>;
+  createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest>;
   
   // Audit Log operations
   getAuditLogs(): Promise<AuditLog[]>;
@@ -323,6 +329,7 @@ export class MemStorage implements IStorage {
   private sensorReadings: Map<string, SensorReading>;
   private dailyReports: Map<string, DailyReportData>;
   private pondTransfers: Map<string, PondTransfer>;
+  private harvests: Map<string, Harvest>;
   private alerts: Map<string, Alert>;
   private alertRules: Map<string, AlertRule>;
   private diagnoses: Map<string, Diagnosis>;
@@ -350,6 +357,9 @@ export class MemStorage implements IStorage {
     
     // Initialize transfers
     this.pondTransfers = new Map();
+    
+    // Initialize harvests
+    this.harvests = new Map();
     
     // Initialize alerts
     this.alerts = new Map();
@@ -587,6 +597,26 @@ export class MemStorage implements IStorage {
     const newLog = { ...log, id };
     this.auditLogs.set(id, newLog);
     return newLog;
+  }
+
+  // Harvest operations
+  async getHarvests(): Promise<Harvest[]> {
+    return Array.from(this.harvests.values()).sort((a, b) => 
+      new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime()
+    );
+  }
+
+  async getHarvestsByPond(pondId: string): Promise<Harvest[]> {
+    return Array.from(this.harvests.values())
+      .filter(h => h.pondId === pondId)
+      .sort((a, b) => new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime());
+  }
+
+  async createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest> {
+    const id = `harvest-${randomUUID()}`;
+    const newHarvest = { ...harvest, id };
+    this.harvests.set(id, newHarvest);
+    return newHarvest;
   }
 
   private sessions: Map<string, { userId: string; username: string; expiresAt: Date }> = new Map();
