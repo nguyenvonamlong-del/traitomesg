@@ -84,8 +84,16 @@ export default function DailyReportPage() {
       salinity: undefined,
       turbidity: undefined,
       observations: '',
-      treatments: [],
-      supplements: [],
+      treatments: [
+        { typeKey: 'lime', dosage: 0, unit: 'ppm', notes: '' },
+        { typeKey: 'microbes', dosage: 0, unit: 'g', notes: '' },
+        { typeKey: 'psb', dosage: 0, unit: 'L', notes: '' },
+      ],
+      supplements: [
+        { typeKey: 'mineral', dosage: 0, unit: 'g/kg', notes: '' },
+        { typeKey: 'fermented_garlic', dosage: 0, unit: 'g/kg', notes: '' },
+        { typeKey: 'balangut', dosage: 0, unit: 'g/kg', notes: '' },
+      ],
       diagnoses: [],
     },
   });
@@ -758,6 +766,7 @@ export default function DailyReportPage() {
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
+                                  <SelectItem value="ppm">ppm</SelectItem>
                                   <SelectItem value="ml">ml</SelectItem>
                                   <SelectItem value="g">g</SelectItem>
                                   <SelectItem value="kg">kg</SelectItem>
@@ -879,6 +888,7 @@ export default function DailyReportPage() {
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
+                                  <SelectItem value="g/kg">g/kg</SelectItem>
                                   <SelectItem value="ml">ml</SelectItem>
                                   <SelectItem value="g">g</SelectItem>
                                   <SelectItem value="kg">kg</SelectItem>

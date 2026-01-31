@@ -375,15 +375,15 @@ export default function DashboardPage() {
               {language === 'en' ? 'No reports submitted yet.' : 'Chưa có báo cáo nào được gửi.'}
             </div>
           ) : (
-            <ScrollArea className="h-64">
-              <Table>
+            <div className="h-64 overflow-auto">
+              <Table className="min-w-[600px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{language === 'en' ? 'Timestamp' : 'Thời gian'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Owner' : 'Người gửi'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Pond' : 'Ao'}</TableHead>
-                    <TableHead>{language === 'en' ? 'DOC' : 'DOC'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Status Change' : 'Thay đổi TT'}</TableHead>
+                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Timestamp' : 'Thời gian'}</TableHead>
+                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Owner' : 'Người gửi'}</TableHead>
+                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Pond' : 'Ao'}</TableHead>
+                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'DOC' : 'DOC'}</TableHead>
+                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Status Change' : 'Thay đổi TT'}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -432,7 +432,7 @@ export default function DashboardPage() {
                   })}
                 </TableBody>
               </Table>
-            </ScrollArea>
+            </div>
           )}
           {pondsWithoutReportsToday.length > 0 && (
             <div className="mt-4 p-3 rounded-lg bg-muted/50 border">
@@ -477,8 +477,6 @@ export default function DashboardPage() {
                     outerRadius={90}
                     paddingAngle={4}
                     dataKey="value"
-                    label={({ name, value }) => `${name}: ${value}`}
-                    labelLine={false}
                   >
                     {statusData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />

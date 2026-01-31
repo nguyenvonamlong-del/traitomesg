@@ -258,12 +258,18 @@ const feedTypesCatalog: FeedType[] = [
 ];
 
 const treatmentTypesCatalog: TreatmentType[] = [
+  { key: 'lime', nameEn: 'Lime', nameVi: 'Vôi', category: 'Water Treatment', description: 'pH adjustment and disinfection' },
+  { key: 'microbes', nameEn: 'Microbes', nameVi: 'Vi sinh', category: 'Probiotic', description: 'Beneficial microorganisms' },
+  { key: 'psb', nameEn: 'PSB', nameVi: 'PSB', category: 'Probiotic', description: 'Photosynthetic bacteria' },
   { key: 'antibiotic_a', nameEn: 'Antibiotic A', nameVi: 'Kháng sinh A', category: 'Antibiotic', description: 'General antibiotic treatment' },
   { key: 'probiotic_b', nameEn: 'Probiotic B', nameVi: 'Lợi khuẩn B', category: 'Probiotic', description: 'Beneficial bacteria supplement' },
   { key: 'vitamin_c', nameEn: 'Vitamin C Boost', nameVi: 'Bổ sung Vitamin C', category: 'Vitamin', description: 'Immune system support' },
 ];
 
 const supplementTypesCatalog: SupplementType[] = [
+  { key: 'mineral', nameEn: 'Mineral', nameVi: 'Khoáng', category: 'Mineral', description: 'Essential minerals supplement' },
+  { key: 'fermented_garlic', nameEn: 'Fermented Garlic', nameVi: 'Tỏi lên men', category: 'Immune Booster', description: 'Natural immune booster' },
+  { key: 'balangut', nameEn: 'Balangut', nameVi: 'Balangut', category: 'Feed Additive', description: 'Feed enhancement additive' },
   { key: 'mineral_mix', nameEn: 'Mineral Mix', nameVi: 'Hỗn hợp khoáng', category: 'Mineral', description: 'Essential minerals' },
   { key: 'calcium', nameEn: 'Calcium Supplement', nameVi: 'Bổ sung canxi', category: 'Mineral', description: 'For shell development' },
   { key: 'oxygen_booster', nameEn: 'Oxygen Booster', nameVi: 'Tăng oxy', category: 'Water Quality', description: 'Increases dissolved oxygen' },
