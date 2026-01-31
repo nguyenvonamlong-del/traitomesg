@@ -18,7 +18,7 @@ export function FarmChatbot() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useLanguage();
-  const { ponds, alerts, dailyReports, sensorReadings, harvests } = useAppData();
+  const { ponds, alerts, dailyReports, sensorReadings, harvests, feedTypes, treatmentTypes, supplementTypes } = useAppData();
 
   // Track previous language to detect changes
   const prevLanguageRef = useRef(language);
@@ -333,6 +333,95 @@ export function FarmChatbot() {
       };
     }
 
+    // Inventory / Feed / Treatment / Supplement usage
+    if (lowerMessage.includes('inventory') || lowerMessage.includes('kho') || 
+        lowerMessage.includes('feed usage') || lowerMessage.includes('sử dụng thức ăn') ||
+        lowerMessage.includes('treatment usage') || lowerMessage.includes('sử dụng thuốc') ||
+        lowerMessage.includes('supplement usage') || lowerMessage.includes('sử dụng bổ sung')) {
+      
+      // Calculate feed usage from daily reports (last 30 days by default)
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const recentReports = dailyReports.filter(r => r.date >= thirtyDaysAgo);
+      
+      // Feed usage
+      const feedUsage: Record<string, number> = {};
+      let totalFeedKg = 0;
+      recentReports.forEach(report => {
+        const feedType = report.feedTypeKey || 'unknown';
+        const amount = report.foodAmount * report.numberOfFeed;
+        feedUsage[feedType] = (feedUsage[feedType] || 0) + amount;
+        totalFeedKg += amount;
+      });
+      
+      // Treatment usage
+      let totalTreatments = 0;
+      const treatmentUsage: Record<string, number> = {};
+      recentReports.forEach(report => {
+        if (report.treatments) {
+          report.treatments.forEach((t: { typeKey?: string }) => {
+            const typeKey = t.typeKey || 'unknown';
+            treatmentUsage[typeKey] = (treatmentUsage[typeKey] || 0) + 1;
+            totalTreatments++;
+          });
+        }
+      });
+      
+      // Supplement usage
+      let totalSupplements = 0;
+      const supplementUsage: Record<string, number> = {};
+      recentReports.forEach(report => {
+        if (report.supplements) {
+          report.supplements.forEach((s: { typeKey?: string }) => {
+            const typeKey = s.typeKey || 'unknown';
+            supplementUsage[typeKey] = (supplementUsage[typeKey] || 0) + 1;
+            totalSupplements++;
+          });
+        }
+      });
+      
+      // Build feed list with translated names
+      const feedList = Object.entries(feedUsage)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([key, kg]) => {
+          const feedType = feedTypes.find(f => f.key === key);
+          const name = feedType ? (language === 'en' ? feedType.nameEn : feedType.nameVi) : key;
+          return `- ${name}: ${kg.toFixed(1)} kg`;
+        })
+        .join('\n');
+      
+      // Build treatment list
+      const treatmentList = Object.entries(treatmentUsage)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([key, count]) => {
+          const treatmentType = treatmentTypes.find(t => t.key === key);
+          const name = treatmentType ? (language === 'en' ? treatmentType.nameEn : treatmentType.nameVi) : key;
+          return `- ${name}: ${count}x`;
+        })
+        .join('\n');
+      
+      // Build supplement list
+      const supplementList = Object.entries(supplementUsage)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([key, count]) => {
+          const supplementType = supplementTypes.find(s => s.key === key);
+          const name = supplementType ? (language === 'en' ? supplementType.nameEn : supplementType.nameVi) : key;
+          return `- ${name}: ${count}x`;
+        })
+        .join('\n');
+      
+      return {
+        content: language === 'en'
+          ? `Inventory Usage (Last 30 Days):\n\n**Feed Usage:** ${totalFeedKg.toFixed(1)} kg total\n${feedList || '- No feed data'}\n\n**Treatments:** ${totalTreatments} applications\n${treatmentList || '- No treatments'}\n\n**Supplements:** ${totalSupplements} applications\n${supplementList || '- No supplements'}`
+          : `Sử dụng kho (30 ngày qua):\n\n**Thức ăn:** ${totalFeedKg.toFixed(1)} kg tổng\n${feedList || '- Không có dữ liệu'}\n\n**Điều trị:** ${totalTreatments} lần\n${treatmentList || '- Không có điều trị'}\n\n**Bổ sung:** ${totalSupplements} lần\n${supplementList || '- Không có bổ sung'}`,
+        suggestions: language === 'en'
+          ? ['Feed efficiency', 'Treatment history', 'Farm summary']
+          : ['Hiệu quả thức ăn', 'Lịch sử điều trị', 'Tóm tắt'],
+      };
+    }
+
     // Pond specific query
     const pondMatch = lowerMessage.match(/pond\s*([abc]\d+)|ao\s*([abc]\d+)/i);
     if (pondMatch) {
@@ -384,11 +473,11 @@ export function FarmChatbot() {
     // Default / Help
     return {
       content: language === 'en'
-        ? 'I can help you with:\n- Critical alerts and warnings\n- Farm overview and status\n- Water quality monitoring\n- Growth and mortality analysis\n- Harvest summary and amounts\n- Biomass calculations\n- Individual pond information\n\nWhat would you like to know?'
-        : 'Tôi có thể giúp bạn với:\n- Cảnh báo nghiêm trọng\n- Tổng quan trang trại\n- Giám sát chất lượng nước\n- Phân tích tăng trưởng và hao hụt\n- Tóm tắt thu hoạch và sản lượng\n- Tính toán sinh khối\n- Thông tin từng ao\n\nBạn muốn biết gì?',
+        ? 'I can help you with:\n- Critical alerts and warnings\n- Farm overview and status\n- Water quality monitoring\n- Growth and mortality analysis\n- Harvest summary and amounts\n- Biomass calculations\n- Inventory usage (feed, treatments, supplements)\n- Individual pond information\n\nWhat would you like to know?'
+        : 'Tôi có thể giúp bạn với:\n- Cảnh báo nghiêm trọng\n- Tổng quan trang trại\n- Giám sát chất lượng nước\n- Phân tích tăng trưởng và hao hụt\n- Tóm tắt thu hoạch và sản lượng\n- Tính toán sinh khối\n- Sử dụng kho (thức ăn, thuốc, bổ sung)\n- Thông tin từng ao\n\nBạn muốn biết gì?',
       suggestions: language === 'en'
-        ? ['Show alerts', 'Farm summary', 'Harvest summary']
-        : ['Hiện cảnh báo', 'Tóm tắt', 'Tóm tắt thu hoạch'],
+        ? ['Show alerts', 'Farm summary', 'Inventory usage']
+        : ['Hiện cảnh báo', 'Tóm tắt', 'Sử dụng kho'],
     };
   };
 

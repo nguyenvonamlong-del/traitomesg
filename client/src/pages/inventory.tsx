@@ -80,17 +80,17 @@ export default function InventoryPage() {
     const usage: Record<string, { typeKey: string; name: string; totalKg: number; feedCount: number }> = {};
     
     filteredReports.forEach(report => {
-      const feedType = report.feedType || 'unknown';
-      const feedTypeName = feedTypes.find(f => f.key === feedType);
+      const feedTypeKey = report.feedTypeKey || 'unknown';
+      const feedTypeName = feedTypes.find(f => f.key === feedTypeKey);
       const name = feedTypeName 
         ? (language === 'en' ? feedTypeName.nameEn : feedTypeName.nameVi)
-        : feedType;
+        : feedTypeKey;
       
-      if (!usage[feedType]) {
-        usage[feedType] = { typeKey: feedType, name, totalKg: 0, feedCount: 0 };
+      if (!usage[feedTypeKey]) {
+        usage[feedTypeKey] = { typeKey: feedTypeKey, name, totalKg: 0, feedCount: 0 };
       }
-      usage[feedType].totalKg += report.foodAmount * report.numberOfFeed;
-      usage[feedType].feedCount += report.numberOfFeed;
+      usage[feedTypeKey].totalKg += report.foodAmount * report.numberOfFeed;
+      usage[feedTypeKey].feedCount += report.numberOfFeed;
     });
     
     return Object.values(usage).sort((a, b) => b.totalKg - a.totalKg);
