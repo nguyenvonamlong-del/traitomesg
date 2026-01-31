@@ -52,6 +52,7 @@ import {
 } from 'recharts';
 import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
+import { LazyChart } from '@/components/lazy-chart';
 
 const COLORS = {
   good: 'hsl(160, 84%, 39%)',
@@ -582,7 +583,7 @@ export default function DashboardPage() {
             <CardTitle className="text-lg">{t('dashboard.pondStatus')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64 flex items-center justify-center">
+            <LazyChart height="h-64" className="flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -601,7 +602,7 @@ export default function DashboardPage() {
                   <Tooltip />
                 </PieChart>
               </ResponsiveContainer>
-            </div>
+            </LazyChart>
             <div className="flex justify-center gap-6 mt-2">
               {statusData.map((item) => (
                 <div key={item.name} className="flex items-center gap-2">
@@ -871,9 +872,9 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* Chart - Full Width */}
+          {/* Chart - Full Width (Lazy Loaded) */}
           <div className="w-full">
-            <div className="h-80">
+            <LazyChart height="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
@@ -922,7 +923,7 @@ export default function DashboardPage() {
                   ))}
                 </LineChart>
               </ResponsiveContainer>
-            </div>
+            </LazyChart>
 
             {/* Diagnoses Legend */}
             {showDiagnoses && relevantDiagnoses.length > 0 && (

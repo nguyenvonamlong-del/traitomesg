@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
 import { loginSchema, dailyReportSchema, pondTransferSchema, harvestSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema, userCreateSchema, userUpdateSchema, passwordResetSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -334,9 +335,13 @@ export async function registerRoutes(
     return res.json({ success: true });
   });
   
-  // Pond routes
+  // Pond routes (with caching)
   app.get("/api/ponds", async (req, res) => {
-    const ponds = await storage.getPonds();
+    let ponds = cache.get(CACHE_KEYS.PONDS);
+    if (!ponds) {
+      ponds = await storage.getPonds();
+      cache.set(CACHE_KEYS.PONDS, ponds, CACHE_TTL.PONDS);
+    }
     return res.json(ponds);
   });
   
@@ -368,6 +373,7 @@ export async function registerRoutes(
     }
     
     const pond = await storage.createPond(result.data);
+    cache.invalidate(CACHE_KEYS.PONDS);
     return res.status(201).json(pond);
   });
   
@@ -396,6 +402,7 @@ export async function registerRoutes(
     if (!updated) {
       return res.status(404).json({ error: "Pond not found" });
     }
+    cache.invalidate(CACHE_KEYS.PONDS);
     return res.json(updated);
   });
   
@@ -774,39 +781,64 @@ export async function registerRoutes(
     return res.json(diagnoses);
   });
   
-  // Catalog routes
+  // Catalog routes (with caching)
   app.get("/api/catalogs/shrimp-types", async (req, res) => {
-    const types = await storage.getShrimpTypes();
+    let types = cache.get(CACHE_KEYS.SHRIMP_TYPES);
+    if (!types) {
+      types = await storage.getShrimpTypes();
+      cache.set(CACHE_KEYS.SHRIMP_TYPES, types, CACHE_TTL.CATALOGS);
+    }
     return res.json(types);
   });
   
   app.get("/api/catalogs/feed-types", async (req, res) => {
-    const types = await storage.getFeedTypes();
+    let types = cache.get(CACHE_KEYS.FEED_TYPES);
+    if (!types) {
+      types = await storage.getFeedTypes();
+      cache.set(CACHE_KEYS.FEED_TYPES, types, CACHE_TTL.CATALOGS);
+    }
     return res.json(types);
   });
   
   app.get("/api/catalogs/treatment-types", async (req, res) => {
-    const types = await storage.getTreatmentTypes();
+    let types = cache.get(CACHE_KEYS.TREATMENT_TYPES);
+    if (!types) {
+      types = await storage.getTreatmentTypes();
+      cache.set(CACHE_KEYS.TREATMENT_TYPES, types, CACHE_TTL.CATALOGS);
+    }
     return res.json(types);
   });
   
   app.get("/api/catalogs/supplement-types", async (req, res) => {
-    const types = await storage.getSupplementTypes();
+    let types = cache.get(CACHE_KEYS.SUPPLEMENT_TYPES);
+    if (!types) {
+      types = await storage.getSupplementTypes();
+      cache.set(CACHE_KEYS.SUPPLEMENT_TYPES, types, CACHE_TTL.CATALOGS);
+    }
     return res.json(types);
   });
   
   app.get("/api/catalogs/diagnosis-types", async (req, res) => {
-    const types = await storage.getDiagnosisTypes();
+    let types = cache.get(CACHE_KEYS.DIAGNOSIS_TYPES);
+    if (!types) {
+      types = await storage.getDiagnosisTypes();
+      cache.set(CACHE_KEYS.DIAGNOSIS_TYPES, types, CACHE_TTL.CATALOGS);
+    }
     return res.json(types);
   });
 
   app.get("/api/catalogs/harvest-summary-settings", async (req, res) => {
-    const settings = await storage.getHarvestSummarySettings();
+    let settings = cache.get(CACHE_KEYS.HARVEST_SETTINGS);
+    if (!settings) {
+      settings = await storage.getHarvestSummarySettings();
+      cache.set(CACHE_KEYS.HARVEST_SETTINGS, settings, CACHE_TTL.SETTINGS);
+    }
     return res.json(settings);
   });
 
   app.patch("/api/catalogs/harvest-summary-settings", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
     const settings = await storage.updateHarvestSummarySettings(req.body);
+    cache.invalidate(CACHE_KEYS.HARVEST_SETTINGS);
     return res.json(settings);
   });
   
