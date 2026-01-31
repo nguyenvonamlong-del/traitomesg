@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Search, Waves, Thermometer, Droplets, Activity, ArrowRightLeft, Eye, Plus, Edit, Power, PowerOff } from 'lucide-react';
+import { Search, Waves, Thermometer, Droplets, Activity, ArrowRightLeft, Eye, Plus, Edit, Power, PowerOff, Scissors, Loader2, CheckCircle2, Copy, ExternalLink } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,11 @@ import { TransferPondModal } from '@/components/transfer-pond-modal';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { pondCreateSchema, type Pond, type PondStatus } from '@shared/schema';
 import { z } from 'zod';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { DialogFooter } from '@/components/ui/dialog';
+import { QRCodeSVG } from 'qrcode.react';
 
 interface UserWithoutPassword {
   id: string;
@@ -69,6 +73,18 @@ export default function PondsPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedPond, setSelectedPond] = useState<Pond | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  
+  // Harvest modal state
+  const [harvestModalOpen, setHarvestModalOpen] = useState(false);
+  const [harvestPond, setHarvestPond] = useState<Pond | null>(null);
+  const [harvestType, setHarvestType] = useState<'PARTIAL' | 'COMPLETE'>('PARTIAL');
+  const [harvestMethod, setHarvestMethod] = useState('');
+  const [harvestAmount, setHarvestAmount] = useState('');
+  const [harvestMortality, setHarvestMortality] = useState('');
+  const [harvestNotes, setHarvestNotes] = useState('');
+  const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
+  const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const canManagePonds = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
@@ -230,6 +246,91 @@ export default function PondsPage() {
     setIsEditModalOpen(true);
   };
 
+  // Harvest functionality
+  const harvestMutation = useMutation({
+    mutationFn: async (data: { 
+      pondId: string; 
+      harvestType: 'PARTIAL' | 'COMPLETE'; 
+      methodType: string; 
+      amountKg: number; 
+      mortalityKg: number; 
+      notes?: string;
+      dateRangeType: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS';
+    }) => {
+      const response = await apiRequest('POST', '/api/harvests', data);
+      return response.json();
+    },
+    onSuccess: (data: { publicId?: string }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/harvests'] });
+      setHarvestModalOpen(false);
+      setHarvestType('PARTIAL');
+      setHarvestMethod('');
+      setHarvestAmount('');
+      setHarvestMortality('');
+      setHarvestNotes('');
+      setHarvestPond(null);
+      
+      if (data?.publicId) {
+        setCreatedHarvestPublicId(data.publicId);
+        setHarvestSuccessModalOpen(true);
+      } else {
+        toast({
+          title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
+          description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: language === 'en' ? 'Error' : 'Lỗi',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const openHarvestModal = (pond: Pond, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setHarvestPond(pond);
+    setHarvestModalOpen(true);
+  };
+
+  const handleHarvestSubmit = () => {
+    if (!harvestPond || !harvestAmount) {
+      toast({
+        title: language === 'en' ? 'Missing Fields' : 'Thiếu thông tin',
+        description: language === 'en' ? 'Please fill in all required fields.' : 'Vui lòng điền đầy đủ thông tin.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    harvestMutation.mutate({
+      pondId: harvestPond.pondId,
+      harvestType,
+      methodType: harvestMethod || 'NET',
+      amountKg: parseFloat(harvestAmount),
+      mortalityKg: parseFloat(harvestMortality) || 0,
+      notes: harvestNotes,
+      dateRangeType: 'SINCE_LAST_HARVEST',
+    });
+  };
+
+  const getPublicHarvestUrl = () => {
+    if (!createdHarvestPublicId) return '';
+    return `${window.location.origin}/harvest/${createdHarvestPublicId}`;
+  };
+
+  const copyHarvestLink = async () => {
+    const url = getPublicHarvestUrl();
+    if (url) {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    }
+  };
+
   const { getLatestSensorReading } = useAppData();
 
   return (
@@ -368,6 +469,17 @@ export default function PondsPage() {
                         <Eye className="h-4 w-4 mr-2" />
                         {t('ponds.viewDetails')}
                       </Button>
+                      {pond.isActive !== false && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => openHarvestModal(pond, e)}
+                          data-testid={`button-harvest-${pond.pondId}`}
+                          title={language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}
+                        >
+                          <Scissors className="h-4 w-4 text-orange-500" />
+                        </Button>
+                      )}
                       {canManagePonds && (
                         <>
                           <Button
@@ -685,6 +797,178 @@ export default function PondsPage() {
               </div>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Harvest Modal */}
+      <Dialog open={harvestModalOpen} onOpenChange={setHarvestModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}</DialogTitle>
+            <DialogDescription>
+              {language === 'en' 
+                ? `Record harvest data for pond ${harvestPond?.pondId}` 
+                : `Ghi nhận dữ liệu thu hoạch cho ao ${harvestPond?.pondId}`}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
+              <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
+                <SelectTrigger data-testid="select-pond-harvest-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PARTIAL" data-testid="option-pond-partial">
+                    {language === 'en' ? 'Partial Harvest' : 'Thu hoạch một phần'}
+                  </SelectItem>
+                  <SelectItem value="COMPLETE" data-testid="option-pond-complete">
+                    {language === 'en' ? 'Complete Harvest' : 'Thu hoạch toàn bộ'}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Method Type' : 'Phương pháp'}</Label>
+              <Select value={harvestMethod} onValueChange={setHarvestMethod}>
+                <SelectTrigger data-testid="select-pond-harvest-method">
+                  <SelectValue placeholder={language === 'en' ? 'Select method...' : 'Chọn phương pháp...'} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NET" data-testid="option-pond-net">
+                    {language === 'en' ? 'Net' : 'Lưới'}
+                  </SelectItem>
+                  <SelectItem value="DRAIN" data-testid="option-pond-drain">
+                    {language === 'en' ? 'Drain' : 'Xả nước'}
+                  </SelectItem>
+                  <SelectItem value="PUMP" data-testid="option-pond-pump">
+                    {language === 'en' ? 'Pump' : 'Bơm'}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Amount (kg)' : 'Khối lượng (kg)'} *</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={harvestAmount}
+                onChange={(e) => setHarvestAmount(e.target.value)}
+                placeholder="0.0"
+                data-testid="input-pond-harvest-amount"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Mortality (kg)' : 'Hao hụt (kg)'}</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={harvestMortality}
+                onChange={(e) => setHarvestMortality(e.target.value)}
+                placeholder="0.0"
+                data-testid="input-pond-harvest-mortality"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label>{language === 'en' ? 'Notes' : 'Ghi chú'}</Label>
+              <Textarea
+                value={harvestNotes}
+                onChange={(e) => setHarvestNotes(e.target.value)}
+                placeholder={language === 'en' ? 'Additional notes...' : 'Ghi chú thêm...'}
+                rows={3}
+                data-testid="textarea-pond-harvest-notes"
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setHarvestModalOpen(false)}
+              data-testid="button-cancel-pond-harvest"
+            >
+              {language === 'en' ? 'Cancel' : 'Hủy'}
+            </Button>
+            <Button 
+              onClick={handleHarvestSubmit}
+              disabled={harvestMutation.isPending}
+              data-testid="button-submit-pond-harvest"
+            >
+              {harvestMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {language === 'en' ? 'Save Harvest' : 'Lưu thu hoạch'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Harvest Success Modal with QR Code */}
+      <Dialog open={harvestSuccessModalOpen} onOpenChange={setHarvestSuccessModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="text-center">
+            <div className="mx-auto mb-4">
+              <CheckCircle2 className="h-12 w-12 text-green-500" />
+            </div>
+            <DialogTitle className="text-center">
+              {language === 'en' ? 'Harvest Recorded Successfully!' : 'Đã ghi nhận thu hoạch thành công!'}
+            </DialogTitle>
+            <DialogDescription className="text-center">
+              {language === 'en' 
+                ? 'Scan the QR code or share the link to view the harvest summary.' 
+                : 'Quét mã QR hoặc chia sẻ liên kết để xem tóm tắt thu hoạch.'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="flex flex-col items-center space-y-4 py-4">
+            <div className="bg-white p-4 rounded-lg">
+              <QRCodeSVG 
+                value={getPublicHarvestUrl()} 
+                size={200}
+                level="H"
+              />
+            </div>
+            
+            <div className="flex items-center gap-2 w-full">
+              <Input
+                readOnly
+                value={getPublicHarvestUrl()}
+                className="text-sm"
+                data-testid="input-pond-harvest-url"
+              />
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={copyHarvestLink}
+                data-testid="button-copy-pond-harvest-link"
+              >
+                {linkCopied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => window.open(getPublicHarvestUrl(), '_blank')}
+                data-testid="button-open-pond-harvest-link"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              onClick={() => setHarvestSuccessModalOpen(false)}
+              className="w-full"
+              data-testid="button-close-pond-harvest-success"
+            >
+              {language === 'en' ? 'Close' : 'Đóng'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
