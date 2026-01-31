@@ -90,6 +90,11 @@ export default function DashboardPage() {
   const [summaryDatePreset, setSummaryDatePreset] = useState<DateRangePreset>('last30');
   const [summaryStartDate, setSummaryStartDate] = useState<string>('');
   const [summaryEndDate, setSummaryEndDate] = useState<string>('');
+  
+  // Date range state for Trending Analysis
+  const [trendingDatePreset, setTrendingDatePreset] = useState<DateRangePreset>('last30');
+  const [trendingStartDate, setTrendingStartDate] = useState<string>('');
+  const [trendingEndDate, setTrendingEndDate] = useState<string>('');
 
   // Helper function to calculate date range
   const getDateRange = (preset: DateRangePreset, customStart: string, customEnd: string) => {
@@ -202,25 +207,45 @@ export default function DashboardPage() {
   }, [harvests, summaryDateRange]);
 
   // Prepare chart data
+  // Trending Analysis date range filter
+  const trendingDateRange = useMemo(() => getDateRange(trendingDatePreset, trendingStartDate, trendingEndDate), 
+    [trendingDatePreset, trendingStartDate, trendingEndDate]);
+  
+  const trendingFilteredReports = useMemo(() => {
+    return dailyReports.filter((r) => {
+      const reportDate = r.date;
+      const inDateRange = (!trendingDateRange.start || reportDate >= trendingDateRange.start) && 
+                          (!trendingDateRange.end || reportDate <= trendingDateRange.end);
+      return selectedPonds.includes(r.pondId) && inDateRange;
+    });
+  }, [dailyReports, trendingDateRange, selectedPonds]);
+
   const chartData = useMemo(() => {
     const docMap = new Map<number, Record<string, number>>();
 
-    filteredReports.forEach((report) => {
+    trendingFilteredReports.forEach((report) => {
       if (!docMap.has(report.doc)) {
         docMap.set(report.doc, { doc: report.doc });
       }
       const entry = docMap.get(report.doc)!;
       
       selectedMetrics.forEach((metric) => {
-        const value = report[metric as keyof typeof report];
-        if (typeof value === 'number') {
-          entry[`${report.pondId}_${metric}`] = value;
+        if (metric === 'harvestedAmount') {
+          // Special handling for harvested amount
+          const harvestKey = `${report.pondId}_${report.date}`;
+          const harvestedValue = harvestsByPondDate.get(harvestKey) || 0;
+          entry[`${report.pondId}_${metric}`] = harvestedValue;
+        } else {
+          const value = report[metric as keyof typeof report];
+          if (typeof value === 'number') {
+            entry[`${report.pondId}_${metric}`] = value;
+          }
         }
       });
     });
 
     return Array.from(docMap.values()).sort((a, b) => a.doc - b.doc);
-  }, [filteredReports, selectedMetrics]);
+  }, [trendingFilteredReports, selectedMetrics, harvestsByPondDate]);
 
   // Get unique ponds with reports
   const pondsWithReports = useMemo(() => {
@@ -233,6 +258,7 @@ export default function DashboardPage() {
     { key: 'adgGPerDay', label: t('metrics.adg'), category: 'metrics' },
     { key: 'foodAmount', label: t('metrics.feed'), category: 'metrics' },
     { key: 'mortalityKg', label: t('metrics.mortality'), category: 'metrics' },
+    { key: 'harvestedAmount', label: language === 'en' ? 'Harvested Amount' : 'Sản lượng thu hoạch', category: 'metrics' },
     { key: 'temperature', label: t('metrics.temperature'), category: 'metrics' },
     { key: 'dissolvedOxygen', label: t('metrics.dissolvedOxygen'), category: 'metrics' },
     { key: 'pH', label: t('metrics.pH'), category: 'metrics' },
@@ -794,6 +820,55 @@ export default function DashboardPage() {
                 </div>
               </ScrollArea>
             </div>
+          </div>
+
+          {/* Date Range Filter for Trending Analysis */}
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              <div className="flex gap-1">
+                {(['last7', 'last30', 'last90'] as const).map((preset) => (
+                  <Badge
+                    key={preset}
+                    variant={trendingDatePreset === preset ? 'default' : 'outline'}
+                    className="cursor-pointer"
+                    onClick={() => setTrendingDatePreset(preset)}
+                    data-testid={`badge-trending-${preset}`}
+                  >
+                    {preset === 'last7' ? (language === 'en' ? 'Last 7 Days' : '7 ngày') :
+                     preset === 'last30' ? (language === 'en' ? 'Last 30 Days' : '30 ngày') :
+                     (language === 'en' ? 'Last 90 Days' : '90 ngày')}
+                  </Badge>
+                ))}
+                <Badge
+                  variant={trendingDatePreset === 'custom' ? 'default' : 'outline'}
+                  className="cursor-pointer"
+                  onClick={() => setTrendingDatePreset('custom')}
+                  data-testid="badge-trending-custom"
+                >
+                  {language === 'en' ? 'Custom' : 'Tùy chọn'}
+                </Badge>
+              </div>
+            </div>
+            {trendingDatePreset === 'custom' && (
+              <div className="flex items-center gap-2">
+                <Input
+                  type="date"
+                  value={trendingStartDate}
+                  onChange={(e) => setTrendingStartDate(e.target.value)}
+                  className="w-36"
+                  data-testid="input-trending-start-date"
+                />
+                <span className="text-sm text-muted-foreground">-</span>
+                <Input
+                  type="date"
+                  value={trendingEndDate}
+                  onChange={(e) => setTrendingEndDate(e.target.value)}
+                  className="w-36"
+                  data-testid="input-trending-end-date"
+                />
+              </div>
+            )}
           </div>
 
           {/* Chart - Full Width */}
