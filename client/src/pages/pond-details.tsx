@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useRoute, Link } from 'wouter';
-import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Scissors, Loader2, CheckCircle2, Copy, Share2 } from 'lucide-react';
+import { ArrowLeft, Waves, Thermometer, Droplets, Activity, TrendingUp, Calendar, Image, Video, ExternalLink, Eye, EyeOff, Stethoscope, Pill, Scissors, Loader2, CheckCircle2, Copy, Share2, Fish, Sparkles } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +50,7 @@ const CHART_COLORS = [
 export default function PondDetailsPage() {
   const [match, params] = useRoute('/app/ponds/:pondId');
   const { t, language } = useLanguage();
-  const { ponds, dailyReports, getLatestSensorReading, getPondReports, diagnoses, pondTransfers, diagnosisTypes, treatmentTypes, supplementTypes } = useAppData();
+  const { ponds, dailyReports, getLatestSensorReading, getPondReports, diagnoses, pondTransfers, diagnosisTypes, treatmentTypes, supplementTypes, harvests } = useAppData();
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -72,6 +72,17 @@ export default function PondDetailsPage() {
   const [harvestNotes, setHarvestNotes] = useState('');
   const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
   const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
+  
+  // Date range state for Raw Data table
+  type DateRangePreset = 'last7' | 'last30' | 'last90' | 'custom';
+  const [rawDataDatePreset, setRawDataDatePreset] = useState<DateRangePreset>('last30');
+  const [rawDataStartDate, setRawDataStartDate] = useState<string>('');
+  const [rawDataEndDate, setRawDataEndDate] = useState<string>('');
+  
+  // Date range state for Summary table
+  const [summaryDatePreset, setSummaryDatePreset] = useState<DateRangePreset>('last30');
+  const [summaryStartDate, setSummaryStartDate] = useState<string>('');
+  const [summaryEndDate, setSummaryEndDate] = useState<string>('');
 
   // Define pondId early for use in hooks (will be empty string if not matched)
   const pondId = params?.pondId || '';
@@ -84,6 +95,78 @@ export default function PondDetailsPage() {
   const transfers = pondTransfers.filter(
     (t) => t.sourcePondId === pondId || t.destinationPondId === pondId
   );
+  
+  // Get harvests for this pond
+  const pondHarvests = harvests.filter((h) => h.pondId === pondId);
+
+  // Helper function to calculate date range
+  const getDateRange = (preset: DateRangePreset, customStart: string, customEnd: string) => {
+    const today = new Date();
+    if (preset === 'custom') {
+      return { start: customStart, end: customEnd };
+    }
+    const days = preset === 'last7' ? 7 : preset === 'last30' ? 30 : 90;
+    const startDate = new Date(today);
+    startDate.setDate(today.getDate() - days);
+    return {
+      start: startDate.toISOString().split('T')[0],
+      end: today.toISOString().split('T')[0],
+    };
+  };
+
+  // Filtered reports for Raw Data table with date range
+  const rawDataDateRange = useMemo(() => getDateRange(rawDataDatePreset, rawDataStartDate, rawDataEndDate), 
+    [rawDataDatePreset, rawDataStartDate, rawDataEndDate]);
+  
+  const rawDataFilteredReports = useMemo(() => {
+    return reports.filter((r) => {
+      const reportDate = r.date;
+      const inDateRange = (!rawDataDateRange.start || reportDate >= rawDataDateRange.start) && 
+                          (!rawDataDateRange.end || reportDate <= rawDataDateRange.end);
+      return inDateRange;
+    });
+  }, [reports, rawDataDateRange]);
+
+  // Create a map of harvests by date for easy lookup
+  const harvestsByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    pondHarvests.forEach((h) => {
+      const harvestDate = h.harvestedAt.split('T')[0];
+      map.set(harvestDate, (map.get(harvestDate) || 0) + h.amountKg);
+    });
+    return map;
+  }, [pondHarvests]);
+
+  // Filtered data for Summary table with date range
+  const summaryDateRange = useMemo(() => getDateRange(summaryDatePreset, summaryStartDate, summaryEndDate), 
+    [summaryDatePreset, summaryStartDate, summaryEndDate]);
+  
+  const summaryFilteredReports = useMemo(() => {
+    return reports.filter((r) => {
+      const reportDate = r.date;
+      const inDateRange = (!summaryDateRange.start || reportDate >= summaryDateRange.start) && 
+                          (!summaryDateRange.end || reportDate <= summaryDateRange.end);
+      return inDateRange;
+    });
+  }, [reports, summaryDateRange]);
+
+  const summaryFilteredHarvests = useMemo(() => {
+    return pondHarvests.filter((h) => {
+      const harvestDate = h.harvestedAt.split('T')[0];
+      const inDateRange = (!summaryDateRange.start || harvestDate >= summaryDateRange.start) && 
+                          (!summaryDateRange.end || harvestDate <= summaryDateRange.end);
+      return inDateRange;
+    });
+  }, [pondHarvests, summaryDateRange]);
+
+  // Calculate summary totals for this pond
+  const pondSummaryTotals = useMemo(() => {
+    const totalFood = summaryFilteredReports.reduce((sum, r) => sum + r.foodAmount * r.numberOfFeed, 0);
+    const totalMortality = summaryFilteredReports.reduce((sum, r) => sum + r.mortalityKg, 0);
+    const totalBiomass = totalFood - totalMortality;
+    const totalHarvested = summaryFilteredHarvests.reduce((sum, h) => sum + h.amountKg, 0);
+    return { totalFood, totalMortality, totalBiomass, totalHarvested };
+  }, [summaryFilteredReports, summaryFilteredHarvests]);
 
   // Harvest mutation - must be before any early returns
   const harvestMutation = useMutation({
@@ -815,100 +898,303 @@ export default function PondDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Recent Reports & Diagnoses */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Recent Reports */}
-        <Card>
-          <CardHeader>
+      {/* Raw Data Table */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-4">
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              {language === 'en' ? 'Raw Data & Feed, Mortality, Harvested Summary' : 'Dữ liệu thô & Tổng hợp Thức ăn, Hao hụt, Thu hoạch'}
+              {language === 'en' ? 'Raw Data' : 'Dữ liệu chi tiết'}
             </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-64">
-              {reports.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'last7' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('last7')}
+                  data-testid="button-pond-raw-last7"
+                >
+                  {language === 'en' ? 'Last 7 days' : '7 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'last30' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('last30')}
+                  data-testid="button-pond-raw-last30"
+                >
+                  {language === 'en' ? 'Last 30 days' : '30 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'last90' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('last90')}
+                  data-testid="button-pond-raw-last90"
+                >
+                  {language === 'en' ? 'Last 90 days' : '90 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'custom' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('custom')}
+                  data-testid="button-pond-raw-custom"
+                >
+                  {language === 'en' ? 'Custom' : 'Tùy chỉnh'}
+                </Button>
+              </div>
+              {rawDataDatePreset === 'custom' && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="date"
+                    value={rawDataStartDate}
+                    onChange={(e) => setRawDataStartDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-pond-raw-start-date"
+                  />
+                  <span className="text-muted-foreground">-</span>
+                  <Input
+                    type="date"
+                    value={rawDataEndDate}
+                    onChange={(e) => setRawDataEndDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-pond-raw-end-date"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="border rounded-lg overflow-hidden">
+            <ScrollArea className="h-80">
+              {rawDataFilteredReports.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">{t('common.noData')}</div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>{language === 'en' ? 'Date' : 'Ngày'}</TableHead>
                       <TableHead>DOC</TableHead>
                       <TableHead>Size</TableHead>
                       <TableHead>ADG</TableHead>
                       <TableHead>Feed</TableHead>
+                      <TableHead>Feeds</TableHead>
                       <TableHead>Mortality</TableHead>
-                      <TableHead>Harvested</TableHead>
+                      <TableHead>{language === 'en' ? 'Harvested' : 'Thu hoạch'}</TableHead>
+                      <TableHead>DO</TableHead>
+                      <TableHead>Temp</TableHead>
+                      <TableHead>pH</TableHead>
+                      <TableHead>{language === 'en' ? 'Treat.' : 'Đ.Trị'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Suppl.' : 'B.Sung'}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {reports.slice(-10).reverse().map((report) => (
-                      <TableRow key={report.id}>
-                        <TableCell className="font-medium">{report.doc}</TableCell>
-                        <TableCell>{report.sizeG.toFixed(2)}g</TableCell>
-                        <TableCell>{report.adgGPerDay.toFixed(3)}</TableCell>
-                        <TableCell>{report.foodAmount.toFixed(1)}kg</TableCell>
-                        <TableCell className={report.mortalityKg > 0.5 ? 'text-destructive' : ''}>
-                          {report.mortalityKg.toFixed(2)}kg
-                        </TableCell>
-                        <TableCell className={(report.harvestedAmountKg || 0) > 0 ? 'text-green-600 dark:text-green-400 font-medium' : ''}>
-                          {(report.harvestedAmountKg || 0).toFixed(2)}kg
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {rawDataFilteredReports.slice().reverse().map((report) => {
+                      const harvestedAmount = harvestsByDate.get(report.date) || 0;
+                      return (
+                        <TableRow key={report.id}>
+                          <TableCell className="text-muted-foreground">{report.date}</TableCell>
+                          <TableCell className="font-medium">{report.doc}</TableCell>
+                          <TableCell>{report.sizeG.toFixed(2)}</TableCell>
+                          <TableCell>{report.adgGPerDay.toFixed(3)}</TableCell>
+                          <TableCell>{report.foodAmount.toFixed(1)}</TableCell>
+                          <TableCell>{report.numberOfFeed}</TableCell>
+                          <TableCell className={report.mortalityKg > 0.6 ? 'text-destructive font-medium' : report.mortalityKg > 0.4 ? 'text-yellow-500' : ''}>
+                            {report.mortalityKg.toFixed(2)}
+                          </TableCell>
+                          <TableCell>
+                            {harvestedAmount > 0 ? (
+                              <Badge variant="secondary" className="text-xs">
+                                <Fish className="h-3 w-3 mr-1" />
+                                {harvestedAmount.toFixed(1)}
+                              </Badge>
+                            ) : '-'}
+                          </TableCell>
+                          <TableCell>{report.dissolvedOxygen.toFixed(1)}</TableCell>
+                          <TableCell>{report.temperature.toFixed(1)}</TableCell>
+                          <TableCell>{report.pH.toFixed(2)}</TableCell>
+                          <TableCell>
+                            {report.treatments?.length ? (
+                              <Badge variant="outline" className="text-xs">
+                                <Pill className="h-3 w-3 mr-1" />
+                                {report.treatments.length}
+                              </Badge>
+                            ) : '-'}
+                          </TableCell>
+                          <TableCell>
+                            {report.supplements?.length ? (
+                              <Badge variant="outline" className="text-xs">
+                                <Sparkles className="h-3 w-3 mr-1" />
+                                {report.supplements.length}
+                              </Badge>
+                            ) : '-'}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
             </ScrollArea>
-          </CardContent>
-        </Card>
+          </div>
+        </CardContent>
+      </Card>
 
-        {/* Diagnoses */}
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {language === 'en' ? 'Diagnoses History' : 'Lịch sử chẩn đoán'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-64">
-              {pondDiagnoses.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  {language === 'en' ? 'No diagnoses recorded' : 'Không có chẩn đoán'}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {pondDiagnoses.map((diag) => (
-                    <div
-                      key={diag.id}
-                      className="p-3 rounded-lg border bg-card"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-medium">{diag.typeName}</span>
-                        <Badge
-                          variant={
-                            diag.severity === 'HIGH' ? 'destructive' :
-                            diag.severity === 'MEDIUM' ? 'secondary' : 'outline'
-                          }
-                        >
-                          {diag.severity}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {language === 'en' ? diag.description : diag.descriptionVi}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                        <span>DOC {diag.doc}</span>
-                        <span>{new Date(diag.diagnosedAt).toLocaleDateString()}</span>
-                      </div>
-                    </div>
-                  ))}
+      {/* Feed, Mortality, Biomass, & Harvested Summary */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-4">
+            <div>
+              <CardTitle className="text-lg">
+                {language === 'en' ? 'Feed, Mortality, Biomass, & Harvested Summary' : 'Tóm tắt Thức ăn, Hao hụt, Sinh khối & Thu hoạch'}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                {language === 'en' ? 'Total Food = (Food Amount × Number of Feeds) - Mortality' : 'Tổng thức ăn = (Lượng thức ăn × Số lần cho ăn) - Hao hụt'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'last7' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('last7')}
+                  data-testid="button-pond-summary-last7"
+                >
+                  {language === 'en' ? 'Last 7 days' : '7 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'last30' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('last30')}
+                  data-testid="button-pond-summary-last30"
+                >
+                  {language === 'en' ? 'Last 30 days' : '30 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'last90' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('last90')}
+                  data-testid="button-pond-summary-last90"
+                >
+                  {language === 'en' ? 'Last 90 days' : '90 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'custom' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('custom')}
+                  data-testid="button-pond-summary-custom"
+                >
+                  {language === 'en' ? 'Custom' : 'Tùy chỉnh'}
+                </Button>
+              </div>
+              {summaryDatePreset === 'custom' && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="date"
+                    value={summaryStartDate}
+                    onChange={(e) => setSummaryStartDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-pond-summary-start-date"
+                  />
+                  <span className="text-muted-foreground">-</span>
+                  <Input
+                    type="date"
+                    value={summaryEndDate}
+                    onChange={(e) => setSummaryEndDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-pond-summary-end-date"
+                  />
                 </div>
               )}
-            </ScrollArea>
-          </CardContent>
-        </Card>
-      </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="border rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{language === 'en' ? 'Total Food Fed' : 'Tổng thức ăn'}</TableHead>
+                  <TableHead>{language === 'en' ? 'Total Mortality' : 'Tổng hao hụt'}</TableHead>
+                  <TableHead>{language === 'en' ? 'Net Biomass' : 'Sinh khối ròng'}</TableHead>
+                  <TableHead>{language === 'en' ? 'Total Harvested' : 'Tổng thu hoạch'}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>{pondSummaryTotals.totalFood.toFixed(1)} kg</TableCell>
+                  <TableCell className={pondSummaryTotals.totalMortality > 10 ? 'text-destructive font-medium' : ''}>
+                    {pondSummaryTotals.totalMortality.toFixed(2)} kg
+                  </TableCell>
+                  <TableCell>{pondSummaryTotals.totalBiomass.toFixed(1)} kg</TableCell>
+                  <TableCell>
+                    {pondSummaryTotals.totalHarvested > 0 ? (
+                      <Badge variant="secondary" className="text-xs">
+                        <Fish className="h-3 w-3 mr-1" />
+                        {pondSummaryTotals.totalHarvested.toFixed(1)} kg
+                      </Badge>
+                    ) : '-'}
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Diagnoses History */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Stethoscope className="h-5 w-5" />
+            {language === 'en' ? 'Diagnoses History' : 'Lịch sử chẩn đoán'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ScrollArea className="h-64">
+            {pondDiagnoses.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                {language === 'en' ? 'No diagnoses recorded' : 'Không có chẩn đoán'}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pondDiagnoses.map((diag) => (
+                  <div
+                    key={diag.id}
+                    className="p-3 rounded-lg border bg-card"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-medium">{diag.typeName}</span>
+                      <Badge
+                        variant={
+                          diag.severity === 'HIGH' ? 'destructive' :
+                          diag.severity === 'MEDIUM' ? 'secondary' : 'outline'
+                        }
+                      >
+                        {diag.severity}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {language === 'en' ? diag.description : diag.descriptionVi}
+                    </p>
+                    <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                      <span>DOC {diag.doc}</span>
+                      <span>{new Date(diag.diagnosedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </CardContent>
+      </Card>
 
       {/* Transfer History */}
       {transfers.length > 0 && (

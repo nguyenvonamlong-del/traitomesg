@@ -17,7 +17,11 @@ import {
   Clock,
   User,
   ArrowRight,
+  Calendar,
+  Fish,
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,9 +67,11 @@ const CHART_COLORS = [
   'hsl(340, 75%, 55%)',
 ];
 
+type DateRangePreset = 'last7' | 'last30' | 'last90' | 'custom';
+
 export default function DashboardPage() {
   const { t, language } = useLanguage();
-  const { ponds, alerts, dailyReports, diagnoses, diagnosisTypes, treatmentTypes, supplementTypes } = useAppData();
+  const { ponds, alerts, dailyReports, diagnoses, diagnosisTypes, treatmentTypes, supplementTypes, harvests } = useAppData();
   const [selectedPonds, setSelectedPonds] = useState<string[]>(['A1', 'A2', 'A3']);
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(['sizeG', 'adgGPerDay']);
   const [selectedDiagnoses, setSelectedDiagnoses] = useState<string[]>([]);
@@ -74,6 +80,31 @@ export default function DashboardPage() {
   const [showDiagnoses, setShowDiagnoses] = useState(true);
   const [copied, setCopied] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
+  
+  // Date range state for Raw Data table
+  const [rawDataDatePreset, setRawDataDatePreset] = useState<DateRangePreset>('last30');
+  const [rawDataStartDate, setRawDataStartDate] = useState<string>('');
+  const [rawDataEndDate, setRawDataEndDate] = useState<string>('');
+  
+  // Date range state for Summary table
+  const [summaryDatePreset, setSummaryDatePreset] = useState<DateRangePreset>('last30');
+  const [summaryStartDate, setSummaryStartDate] = useState<string>('');
+  const [summaryEndDate, setSummaryEndDate] = useState<string>('');
+
+  // Helper function to calculate date range
+  const getDateRange = (preset: DateRangePreset, customStart: string, customEnd: string) => {
+    const today = new Date();
+    if (preset === 'custom') {
+      return { start: customStart, end: customEnd };
+    }
+    const days = preset === 'last7' ? 7 : preset === 'last30' ? 30 : 90;
+    const startDate = new Date(today);
+    startDate.setDate(today.getDate() - days);
+    return {
+      start: startDate.toISOString().split('T')[0],
+      end: today.toISOString().split('T')[0],
+    };
+  };
 
   // Calculate metrics
   const totalPonds = ponds.length;
@@ -124,6 +155,51 @@ export default function DashboardPage() {
   const filteredReports = useMemo(() => {
     return dailyReports.filter((r) => selectedPonds.includes(r.pondId));
   }, [dailyReports, selectedPonds]);
+
+  // Filtered reports for Raw Data table with date range (also filters by selected ponds)
+  const rawDataDateRange = useMemo(() => getDateRange(rawDataDatePreset, rawDataStartDate, rawDataEndDate), 
+    [rawDataDatePreset, rawDataStartDate, rawDataEndDate]);
+  
+  const rawDataFilteredReports = useMemo(() => {
+    return dailyReports.filter((r) => {
+      const reportDate = r.date;
+      const inDateRange = (!rawDataDateRange.start || reportDate >= rawDataDateRange.start) && 
+                          (!rawDataDateRange.end || reportDate <= rawDataDateRange.end);
+      return selectedPonds.includes(r.pondId) && inDateRange;
+    });
+  }, [dailyReports, rawDataDateRange, selectedPonds]);
+
+  // Create a map of harvests by report ID for easy lookup
+  const harvestsByPondDate = useMemo(() => {
+    const map = new Map<string, number>();
+    harvests.forEach((h) => {
+      const key = `${h.pondId}_${h.harvestedAt.split('T')[0]}`;
+      map.set(key, (map.get(key) || 0) + h.amountKg);
+    });
+    return map;
+  }, [harvests]);
+
+  // Filtered data for Summary table with date range
+  const summaryDateRange = useMemo(() => getDateRange(summaryDatePreset, summaryStartDate, summaryEndDate), 
+    [summaryDatePreset, summaryStartDate, summaryEndDate]);
+  
+  const summaryFilteredReports = useMemo(() => {
+    return dailyReports.filter((r) => {
+      const reportDate = r.date;
+      const inDateRange = (!summaryDateRange.start || reportDate >= summaryDateRange.start) && 
+                          (!summaryDateRange.end || reportDate <= summaryDateRange.end);
+      return inDateRange;
+    });
+  }, [dailyReports, summaryDateRange]);
+
+  const summaryFilteredHarvests = useMemo(() => {
+    return harvests.filter((h) => {
+      const harvestDate = h.harvestedAt.split('T')[0];
+      const inDateRange = (!summaryDateRange.start || harvestDate >= summaryDateRange.start) && 
+                          (!summaryDateRange.end || harvestDate <= summaryDateRange.end);
+      return inDateRange;
+    });
+  }, [harvests, summaryDateRange]);
 
   // Prepare chart data
   const chartData = useMemo(() => {
@@ -204,8 +280,9 @@ export default function DashboardPage() {
   };
 
   // Sorted table data
+  // Sorted and filtered reports for Raw Data table (uses date-filtered data)
   const sortedReports = useMemo(() => {
-    const sorted = [...filteredReports];
+    const sorted = [...rawDataFilteredReports];
     if (sortConfig) {
       sorted.sort((a, b) => {
         const aValue = a[sortConfig.key as keyof typeof a];
@@ -222,7 +299,7 @@ export default function DashboardPage() {
       });
     }
     return sorted;
-  }, [filteredReports, sortConfig]);
+  }, [rawDataFilteredReports, sortConfig]);
 
   const handleSort = (key: string) => {
     setSortConfig((prev) => {
@@ -234,46 +311,58 @@ export default function DashboardPage() {
   };
 
   const copyTableData = () => {
-    const headers = ['Pond', 'DOC', 'Size', 'ADG', 'Feed', 'Feeds', 'Mortality', 'DO', 'Temp', 'pH', 'Treatments', 'Supplements'];
-    const rows = sortedReports.map((r) =>
-      [
+    const headers = ['Pond', 'Date', 'DOC', 'Size', 'ADG', 'Feed', 'Feeds', 'Mortality', 'Harvested', 'DO', 'Temp', 'pH', 'Treatments', 'Supplements'];
+    const rows = sortedReports.map((r) => {
+      const harvestKey = `${r.pondId}_${r.date}`;
+      const harvestedAmount = harvestsByPondDate.get(harvestKey) || 0;
+      return [
         r.pondId,
+        r.date,
         r.doc,
         r.sizeG.toFixed(2),
         r.adgGPerDay.toFixed(3),
         r.foodAmount.toFixed(1),
         r.numberOfFeed,
         r.mortalityKg.toFixed(2),
+        harvestedAmount.toFixed(1),
         r.dissolvedOxygen.toFixed(1),
         r.temperature.toFixed(1),
         r.pH.toFixed(2),
         r.treatments?.length || 0,
         r.supplements?.length || 0,
-      ].join('\t')
-    );
+      ].join('\t');
+    });
     const text = [headers.join('\t'), ...rows].join('\n');
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Calculate feed & mortality summary
+  // Calculate feed & mortality summary (now includes harvest totals)
   const feedMortalitySummary = useMemo(() => {
-    const summary = new Map<string, { totalFood: number; totalMortality: number; totalBiomass: number }>();
+    const summary = new Map<string, { totalFood: number; totalMortality: number; totalBiomass: number; totalHarvested: number }>();
 
-    filteredReports.forEach((report) => {
-      const existing = summary.get(report.pondId) || { totalFood: 0, totalMortality: 0, totalBiomass: 0 };
+    // Calculate feed, mortality, and biomass from reports
+    summaryFilteredReports.forEach((report) => {
+      const existing = summary.get(report.pondId) || { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0 };
       existing.totalFood += report.foodAmount * report.numberOfFeed;
       existing.totalMortality += report.mortalityKg;
       existing.totalBiomass += report.foodAmount * report.numberOfFeed - report.mortalityKg;
       summary.set(report.pondId, existing);
     });
 
+    // Add harvests to the summary
+    summaryFilteredHarvests.forEach((harvest) => {
+      const existing = summary.get(harvest.pondId) || { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0 };
+      existing.totalHarvested += harvest.amountKg;
+      summary.set(harvest.pondId, existing);
+    });
+
     return Array.from(summary.entries()).map(([pondId, data]) => ({
       pondId,
       ...data,
-    }));
-  }, [filteredReports]);
+    })).sort((a, b) => a.pondId.localeCompare(b.pondId));
+  }, [summaryFilteredReports, summaryFilteredHarvests]);
 
   const grandTotals = useMemo(() => {
     return feedMortalitySummary.reduce(
@@ -281,8 +370,9 @@ export default function DashboardPage() {
         totalFood: acc.totalFood + row.totalFood,
         totalMortality: acc.totalMortality + row.totalMortality,
         totalBiomass: acc.totalBiomass + row.totalBiomass,
+        totalHarvested: acc.totalHarvested + row.totalHarvested,
       }),
-      { totalFood: 0, totalMortality: 0, totalBiomass: 0 }
+      { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0 }
     );
   }, [feedMortalitySummary]);
 
@@ -801,14 +891,75 @@ export default function DashboardPage() {
       {/* Raw Data Table */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">
-              {language === 'en' ? 'Raw Data' : 'Dữ liệu chi tiết'}
-            </CardTitle>
-            <Button variant="outline" size="sm" onClick={copyTableData} data-testid="button-copy-data">
-              {copied ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
-              {copied ? (language === 'en' ? 'Copied!' : 'Đã sao chép!') : (language === 'en' ? 'Copy' : 'Sao chép')}
-            </Button>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <CardTitle className="text-lg">
+                {language === 'en' ? 'Raw Data' : 'Dữ liệu chi tiết'}
+              </CardTitle>
+              <Button variant="outline" size="sm" onClick={copyTableData} data-testid="button-copy-data">
+                {copied ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
+                {copied ? (language === 'en' ? 'Copied!' : 'Đã sao chép!') : (language === 'en' ? 'Copy' : 'Sao chép')}
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'last7' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('last7')}
+                  data-testid="button-raw-last7"
+                >
+                  {language === 'en' ? 'Last 7 days' : '7 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'last30' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('last30')}
+                  data-testid="button-raw-last30"
+                >
+                  {language === 'en' ? 'Last 30 days' : '30 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'last90' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('last90')}
+                  data-testid="button-raw-last90"
+                >
+                  {language === 'en' ? 'Last 90 days' : '90 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={rawDataDatePreset === 'custom' ? 'default' : 'outline'} 
+                  onClick={() => setRawDataDatePreset('custom')}
+                  data-testid="button-raw-custom"
+                >
+                  {language === 'en' ? 'Custom' : 'Tùy chỉnh'}
+                </Button>
+              </div>
+              {rawDataDatePreset === 'custom' && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="date"
+                    value={rawDataStartDate}
+                    onChange={(e) => setRawDataStartDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-raw-start-date"
+                  />
+                  <span className="text-muted-foreground">-</span>
+                  <Input
+                    type="date"
+                    value={rawDataEndDate}
+                    onChange={(e) => setRawDataEndDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-raw-end-date"
+                  />
+                </div>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -817,7 +968,7 @@ export default function DashboardPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {['pondId', 'doc', 'sizeG', 'adgGPerDay', 'foodAmount', 'numberOfFeed', 'mortalityKg', 'dissolvedOxygen', 'temperature', 'pH', 'treatments', 'supplements'].map((key) => (
+                    {['pondId', 'date', 'doc', 'sizeG', 'adgGPerDay', 'foodAmount', 'numberOfFeed', 'mortalityKg', 'harvestedKg', 'dissolvedOxygen', 'temperature', 'pH', 'treatments', 'supplements'].map((key) => (
                       <TableHead
                         key={key}
                         className="cursor-pointer hover:bg-muted/50"
@@ -825,12 +976,14 @@ export default function DashboardPage() {
                       >
                         <div className="flex items-center gap-1">
                           {key === 'pondId' ? 'Pond' :
+                           key === 'date' ? (language === 'en' ? 'Date' : 'Ngày') :
                            key === 'doc' ? 'DOC' :
                            key === 'sizeG' ? 'Size' :
                            key === 'adgGPerDay' ? 'ADG' :
                            key === 'foodAmount' ? 'Feed' :
                            key === 'numberOfFeed' ? 'Feeds' :
                            key === 'mortalityKg' ? 'Mortality' :
+                           key === 'harvestedKg' ? (language === 'en' ? 'Harvested' : 'Thu hoạch') :
                            key === 'dissolvedOxygen' ? 'DO' :
                            key === 'temperature' ? 'Temp' :
                            key === 'pH' ? 'pH' :
@@ -845,38 +998,51 @@ export default function DashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedReports.slice(0, 50).map((report) => (
-                    <TableRow key={report.id}>
-                      <TableCell className="font-medium">{report.pondId}</TableCell>
-                      <TableCell>{report.doc}</TableCell>
-                      <TableCell>{report.sizeG.toFixed(2)}</TableCell>
-                      <TableCell>{report.adgGPerDay.toFixed(3)}</TableCell>
-                      <TableCell>{report.foodAmount.toFixed(1)}</TableCell>
-                      <TableCell>{report.numberOfFeed}</TableCell>
-                      <TableCell className={report.mortalityKg > 0.6 ? 'text-destructive font-medium' : report.mortalityKg > 0.4 ? 'text-yellow-500' : ''}>
-                        {report.mortalityKg.toFixed(2)}
-                      </TableCell>
-                      <TableCell>{report.dissolvedOxygen.toFixed(1)}</TableCell>
-                      <TableCell>{report.temperature.toFixed(1)}</TableCell>
-                      <TableCell>{report.pH.toFixed(2)}</TableCell>
-                      <TableCell>
-                        {report.treatments?.length ? (
-                          <Badge variant="outline" className="text-xs">
-                            <Pill className="h-3 w-3 mr-1" />
-                            {report.treatments.length}
-                          </Badge>
-                        ) : '-'}
-                      </TableCell>
-                      <TableCell>
-                        {report.supplements?.length ? (
-                          <Badge variant="outline" className="text-xs">
-                            <Sparkles className="h-3 w-3 mr-1" />
-                            {report.supplements.length}
-                          </Badge>
-                        ) : '-'}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {sortedReports.slice(0, 100).map((report) => {
+                    const harvestKey = `${report.pondId}_${report.date}`;
+                    const harvestedAmount = harvestsByPondDate.get(harvestKey) || 0;
+                    return (
+                      <TableRow key={report.id}>
+                        <TableCell className="font-medium">{report.pondId}</TableCell>
+                        <TableCell className="text-muted-foreground">{report.date}</TableCell>
+                        <TableCell>{report.doc}</TableCell>
+                        <TableCell>{report.sizeG.toFixed(2)}</TableCell>
+                        <TableCell>{report.adgGPerDay.toFixed(3)}</TableCell>
+                        <TableCell>{report.foodAmount.toFixed(1)}</TableCell>
+                        <TableCell>{report.numberOfFeed}</TableCell>
+                        <TableCell className={report.mortalityKg > 0.6 ? 'text-destructive font-medium' : report.mortalityKg > 0.4 ? 'text-yellow-500' : ''}>
+                          {report.mortalityKg.toFixed(2)}
+                        </TableCell>
+                        <TableCell>
+                          {harvestedAmount > 0 ? (
+                            <Badge variant="secondary" className="text-xs">
+                              <Fish className="h-3 w-3 mr-1" />
+                              {harvestedAmount.toFixed(1)}
+                            </Badge>
+                          ) : '-'}
+                        </TableCell>
+                        <TableCell>{report.dissolvedOxygen.toFixed(1)}</TableCell>
+                        <TableCell>{report.temperature.toFixed(1)}</TableCell>
+                        <TableCell>{report.pH.toFixed(2)}</TableCell>
+                        <TableCell>
+                          {report.treatments?.length ? (
+                            <Badge variant="outline" className="text-xs">
+                              <Pill className="h-3 w-3 mr-1" />
+                              {report.treatments.length}
+                            </Badge>
+                          ) : '-'}
+                        </TableCell>
+                        <TableCell>
+                          {report.supplements?.length ? (
+                            <Badge variant="outline" className="text-xs">
+                              <Sparkles className="h-3 w-3 mr-1" />
+                              {report.supplements.length}
+                            </Badge>
+                          ) : '-'}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </ScrollArea>
@@ -884,15 +1050,78 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Feed & Mortality Summary */}
+      {/* Feed, Mortality, Biomass, & Harvested Summary */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">
-            {language === 'en' ? 'Feed & Mortality Summary' : 'Tóm tắt Thức ăn & Hao hụt'}
-          </CardTitle>
-          <CardDescription>
-            {language === 'en' ? 'Total Food = (Food Amount × Number of Feeds) - Mortality' : 'Tổng thức ăn = (Lượng thức ăn × Số lần cho ăn) - Hao hụt'}
-          </CardDescription>
+          <div className="flex flex-col gap-4">
+            <div>
+              <CardTitle className="text-lg">
+                {language === 'en' ? 'Feed, Mortality, Biomass, & Harvested Summary' : 'Tóm tắt Thức ăn, Hao hụt, Sinh khối & Thu hoạch'}
+              </CardTitle>
+              <CardDescription>
+                {language === 'en' ? 'Total Food = (Food Amount × Number of Feeds) - Mortality' : 'Tổng thức ăn = (Lượng thức ăn × Số lần cho ăn) - Hao hụt'}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'last7' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('last7')}
+                  data-testid="button-summary-last7"
+                >
+                  {language === 'en' ? 'Last 7 days' : '7 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'last30' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('last30')}
+                  data-testid="button-summary-last30"
+                >
+                  {language === 'en' ? 'Last 30 days' : '30 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'last90' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('last90')}
+                  data-testid="button-summary-last90"
+                >
+                  {language === 'en' ? 'Last 90 days' : '90 ngày'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={summaryDatePreset === 'custom' ? 'default' : 'outline'} 
+                  onClick={() => setSummaryDatePreset('custom')}
+                  data-testid="button-summary-custom"
+                >
+                  {language === 'en' ? 'Custom' : 'Tùy chỉnh'}
+                </Button>
+              </div>
+              {summaryDatePreset === 'custom' && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="date"
+                    value={summaryStartDate}
+                    onChange={(e) => setSummaryStartDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-summary-start-date"
+                  />
+                  <span className="text-muted-foreground">-</span>
+                  <Input
+                    type="date"
+                    value={summaryEndDate}
+                    onChange={(e) => setSummaryEndDate(e.target.value)}
+                    className="h-8 w-32"
+                    data-testid="input-summary-end-date"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="border rounded-lg overflow-hidden">
@@ -903,6 +1132,7 @@ export default function DashboardPage() {
                   <TableHead className="text-right">{language === 'en' ? 'Total Food Fed' : 'Tổng thức ăn'}</TableHead>
                   <TableHead className="text-right">{language === 'en' ? 'Total Mortality' : 'Tổng hao hụt'}</TableHead>
                   <TableHead className="text-right">{language === 'en' ? 'Net Biomass' : 'Sinh khối ròng'}</TableHead>
+                  <TableHead className="text-right">{language === 'en' ? 'Total Harvested' : 'Tổng thu hoạch'}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -914,6 +1144,14 @@ export default function DashboardPage() {
                       {row.totalMortality.toFixed(2)} kg
                     </TableCell>
                     <TableCell className="text-right">{row.totalBiomass.toFixed(1)} kg</TableCell>
+                    <TableCell className="text-right">
+                      {row.totalHarvested > 0 ? (
+                        <Badge variant="secondary" className="text-xs">
+                          <Fish className="h-3 w-3 mr-1" />
+                          {row.totalHarvested.toFixed(1)} kg
+                        </Badge>
+                      ) : '-'}
+                    </TableCell>
                   </TableRow>
                 ))}
                 <TableRow className="bg-muted/50 font-medium">
@@ -923,6 +1161,14 @@ export default function DashboardPage() {
                     {grandTotals.totalMortality.toFixed(2)} kg
                   </TableCell>
                   <TableCell className="text-right">{grandTotals.totalBiomass.toFixed(1)} kg</TableCell>
+                  <TableCell className="text-right">
+                    {grandTotals.totalHarvested > 0 ? (
+                      <Badge variant="secondary" className="text-xs">
+                        <Fish className="h-3 w-3 mr-1" />
+                        {grandTotals.totalHarvested.toFixed(1)} kg
+                      </Badge>
+                    ) : '-'}
+                  </TableCell>
                 </TableRow>
               </TableBody>
             </Table>

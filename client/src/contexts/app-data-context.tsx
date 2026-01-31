@@ -16,6 +16,7 @@ import type {
   DiagnosisType,
   AuditLog,
   PondTransferInput,
+  Harvest,
 } from '@shared/schema';
 
 interface AppDataContextType {
@@ -26,6 +27,7 @@ interface AppDataContextType {
   alerts: Alert[];
   alertRules: AlertRule[];
   diagnoses: Diagnosis[];
+  harvests: Harvest[];
   shrimpTypes: ShrimpType[];
   feedTypes: FeedType[];
   treatmentTypes: TreatmentType[];
@@ -83,6 +85,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Fetch audit logs from API
   const { data: auditLogs = [] } = useQuery<AuditLog[]>({
     queryKey: ['/api/audit-logs'],
+  });
+
+  // Fetch harvests from API
+  const { data: harvests = [] } = useQuery<Harvest[]>({
+    queryKey: ['/api/harvests'],
   });
 
   // Fetch catalog data from APIs
@@ -176,6 +183,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       alerts,
       alertRules,
       diagnoses,
+      harvests,
       shrimpTypes,
       feedTypes,
       treatmentTypes,
@@ -197,6 +205,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       alerts,
       alertRules,
       diagnoses,
+      harvests,
       shrimpTypes,
       feedTypes,
       treatmentTypes,
