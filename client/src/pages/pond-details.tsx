@@ -70,7 +70,6 @@ export default function PondDetailsPage() {
   const [harvestAmount, setHarvestAmount] = useState('');
   const [harvestMortality, setHarvestMortality] = useState('');
   const [harvestNotes, setHarvestNotes] = useState('');
-  const [dateRangeType, setDateRangeType] = useState<'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS'>('SINCE_LAST_HARVEST');
   const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
   const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
 
@@ -108,7 +107,6 @@ export default function PondDetailsPage() {
       setHarvestAmount('');
       setHarvestMortality('');
       setHarvestNotes('');
-      setDateRangeType('SINCE_LAST_HARVEST');
       
       // Show success modal with QR code if publicId is available
       if (data?.publicId) {
@@ -254,7 +252,7 @@ export default function PondDetailsPage() {
       amountKg: parseFloat(harvestAmount) || 0,
       mortalityKg: parseFloat(harvestMortality) || 0,
       notes: harvestNotes || undefined,
-      dateRangeType,
+      dateRangeType: 'SINCE_LAST_HARVEST', // Default to since last harvest
     });
   };
 
@@ -348,26 +346,6 @@ export default function PondDetailsPage() {
           </DialogHeader>
           
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>{language === 'en' ? 'Date Range' : 'Khoảng thời gian'}</Label>
-              <Select value={dateRangeType} onValueChange={(v: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS') => setDateRangeType(v)}>
-                <SelectTrigger data-testid="select-date-range">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="SINCE_LAST_HARVEST" data-testid="option-since-last-harvest">
-                    {language === 'en' ? 'Since Last Harvest' : 'Kể từ lần thu hoạch trước'}
-                  </SelectItem>
-                  <SelectItem value="PAST_90_DAYS" data-testid="option-past-90-days">
-                    {language === 'en' ? 'Past 90 Days' : '90 ngày qua'}
-                  </SelectItem>
-                  <SelectItem value="PAST_30_DAYS" data-testid="option-past-30-days">
-                    {language === 'en' ? 'Past 30 Days' : '30 ngày qua'}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            
             <div className="space-y-2">
               <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
               <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
