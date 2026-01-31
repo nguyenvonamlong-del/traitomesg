@@ -610,6 +610,7 @@ export type TranslationKey =
   | 'nav.ponds'
   | 'nav.dailyReport'
   | 'nav.bulkReport'
+  | 'nav.inventory'
   | 'nav.catalogs'
   | 'nav.alerts'
   | 'nav.auditLogs'

@@ -16,6 +16,7 @@ import PondDetailsPage from "@/pages/pond-details";
 import DailyReportPage from "@/pages/daily-report";
 import BulkReportPage from "@/pages/bulk-report";
 import CatalogsPage from "@/pages/catalogs";
+import InventoryPage from "@/pages/inventory";
 import AlertsPage from "@/pages/alerts";
 import AuditLogsPage from "@/pages/audit-logs";
 import SettingsPage from "@/pages/settings";
@@ -99,6 +100,14 @@ function AppRoutes() {
         <ProtectedRoute>
           <MainLayout>
             <CatalogsPage />
+          </MainLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/app/inventory">
+        <ProtectedRoute>
+          <MainLayout>
+            <InventoryPage />
           </MainLayout>
         </ProtectedRoute>
       </Route>

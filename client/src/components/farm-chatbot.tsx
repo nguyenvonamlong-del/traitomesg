@@ -18,7 +18,7 @@ export function FarmChatbot() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useLanguage();
-  const { ponds, alerts, dailyReports, sensorReadings } = useAppData();
+  const { ponds, alerts, dailyReports, sensorReadings, harvests } = useAppData();
 
   // Track previous language to detect changes
   const prevLanguageRef = useRef(language);
@@ -173,6 +173,79 @@ export function FarmChatbot() {
       };
     }
 
+    // Harvest / Harvested Amount
+    if (lowerMessage.includes('harvest') || lowerMessage.includes('thu hoạch') || lowerMessage.includes('harvested')) {
+      if (harvests.length === 0) {
+        return {
+          content: language === 'en'
+            ? 'No harvest records available yet. Record harvests from the Ponds page to track your production.'
+            : 'Chưa có dữ liệu thu hoạch. Ghi nhận thu hoạch từ trang Ao để theo dõi sản lượng.',
+          suggestions: language === 'en'
+            ? ['View ponds', 'Farm summary', 'Add daily report']
+            : ['Xem ao', 'Tóm tắt', 'Thêm báo cáo'],
+        };
+      }
+      
+      // Check if asking about specific pond harvest
+      const harvestPondMatch = lowerMessage.match(/([abc]\d+)/i);
+      if (harvestPondMatch) {
+        const pondId = harvestPondMatch[1].toUpperCase();
+        const pondHarvests = harvests.filter(h => h.pondId === pondId);
+        
+        if (pondHarvests.length === 0) {
+          return {
+            content: language === 'en'
+              ? `No harvest records found for pond ${pondId}. Record a harvest from the Ponds page.`
+              : `Không tìm thấy dữ liệu thu hoạch cho ao ${pondId}. Ghi nhận thu hoạch từ trang Ao.`,
+            suggestions: language === 'en'
+              ? ['View all harvests', 'Pond details', 'Farm summary']
+              : ['Xem tất cả thu hoạch', 'Chi tiết ao', 'Tóm tắt'],
+          };
+        }
+        
+        const totalHarvested = pondHarvests.reduce((sum, h) => sum + h.amountKg, 0);
+        const completeHarvests = pondHarvests.filter(h => h.harvestType === 'COMPLETE').length;
+        const partialHarvests = pondHarvests.filter(h => h.harvestType === 'PARTIAL').length;
+        const latestHarvest = pondHarvests.sort((a, b) => 
+          new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime()
+        )[0];
+        
+        return {
+          content: language === 'en'
+            ? `Harvest Summary for Pond ${pondId}:\n\n- Total Harvested: ${totalHarvested.toFixed(1)} kg\n- Complete Harvests: ${completeHarvests}\n- Partial Harvests: ${partialHarvests}\n- Latest Harvest: ${new Date(latestHarvest.harvestedAt).toLocaleDateString()} (${latestHarvest.amountKg} kg)`
+            : `Tóm tắt thu hoạch Ao ${pondId}:\n\n- Tổng thu hoạch: ${totalHarvested.toFixed(1)} kg\n- Thu hoạch hoàn toàn: ${completeHarvests}\n- Thu hoạch một phần: ${partialHarvests}\n- Thu hoạch gần nhất: ${new Date(latestHarvest.harvestedAt).toLocaleDateString()} (${latestHarvest.amountKg} kg)`,
+          suggestions: language === 'en'
+            ? ['Farm harvest summary', 'Compare ponds', 'View pond details']
+            : ['Tóm tắt thu hoạch', 'So sánh ao', 'Chi tiết ao'],
+        };
+      }
+      
+      // General harvest summary
+      const totalHarvested = harvests.reduce((sum, h) => sum + h.amountKg, 0);
+      const completeHarvests = harvests.filter(h => h.harvestType === 'COMPLETE').length;
+      const partialHarvests = harvests.filter(h => h.harvestType === 'PARTIAL').length;
+      const uniquePonds = Array.from(new Set(harvests.map(h => h.pondId))).length;
+      
+      // Top ponds by harvest
+      const harvestByPond = harvests.reduce((acc, h) => {
+        acc[h.pondId] = (acc[h.pondId] || 0) + h.amountKg;
+        return acc;
+      }, {} as Record<string, number>);
+      const topPonds = Object.entries(harvestByPond)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5);
+      const topList = topPonds.map(([id, kg]) => `- ${id}: ${kg.toFixed(1)} kg`).join('\n');
+      
+      return {
+        content: language === 'en'
+          ? `Farm Harvest Summary:\n\n- Total Harvested: ${totalHarvested.toFixed(1)} kg\n- Complete Harvests: ${completeHarvests}\n- Partial Harvests: ${partialHarvests}\n- Ponds Harvested: ${uniquePonds}\n\n**Top Ponds by Harvest:**\n${topList}`
+          : `Tóm tắt thu hoạch trang trại:\n\n- Tổng thu hoạch: ${totalHarvested.toFixed(1)} kg\n- Thu hoạch hoàn toàn: ${completeHarvests}\n- Thu hoạch một phần: ${partialHarvests}\n- Số ao thu hoạch: ${uniquePonds}\n\n**Top ao theo thu hoạch:**\n${topList}`,
+        suggestions: language === 'en'
+          ? ['Harvest pond A1', 'Growth trends', 'Feed efficiency']
+          : ['Thu hoạch ao A1', 'Xu hướng tăng trưởng', 'Hiệu quả thức ăn'],
+      };
+    }
+
     // Biomass query (general or specific pond)
     if (lowerMessage.includes('biomass') || lowerMessage.includes('sinh khối') || lowerMessage.includes('net biomass')) {
       // Helper function to calculate biomass - matches dashboard Feed & Mortality Summary formula
@@ -311,11 +384,11 @@ export function FarmChatbot() {
     // Default / Help
     return {
       content: language === 'en'
-        ? 'I can help you with:\n- Critical alerts and warnings\n- Farm overview and status\n- Water quality monitoring\n- Growth and mortality analysis\n- Individual pond information\n\nWhat would you like to know?'
-        : 'Tôi có thể giúp bạn với:\n- Cảnh báo nghiêm trọng\n- Tổng quan trang trại\n- Giám sát chất lượng nước\n- Phân tích tăng trưởng và hao hụt\n- Thông tin từng ao\n\nBạn muốn biết gì?',
+        ? 'I can help you with:\n- Critical alerts and warnings\n- Farm overview and status\n- Water quality monitoring\n- Growth and mortality analysis\n- Harvest summary and amounts\n- Biomass calculations\n- Individual pond information\n\nWhat would you like to know?'
+        : 'Tôi có thể giúp bạn với:\n- Cảnh báo nghiêm trọng\n- Tổng quan trang trại\n- Giám sát chất lượng nước\n- Phân tích tăng trưởng và hao hụt\n- Tóm tắt thu hoạch và sản lượng\n- Tính toán sinh khối\n- Thông tin từng ao\n\nBạn muốn biết gì?',
       suggestions: language === 'en'
-        ? ['Show alerts', 'Farm summary', 'Water quality']
-        : ['Hiện cảnh báo', 'Tóm tắt', 'Chất lượng nước'],
+        ? ['Show alerts', 'Farm summary', 'Harvest summary']
+        : ['Hiện cảnh báo', 'Tóm tắt', 'Tóm tắt thu hoạch'],
     };
   };
 
