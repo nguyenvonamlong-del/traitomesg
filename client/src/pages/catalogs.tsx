@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { BookOpen, Plus, Edit, Trash2, Settings, Loader2 } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -22,6 +21,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,16 +40,40 @@ import { useAuth } from '@/contexts/auth-context';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import type { HarvestSummarySettings } from '@shared/schema';
+import type { HarvestSummarySettings, ShrimpType, FeedType, TreatmentType, SupplementType, DiagnosisType } from '@shared/schema';
+
+type CatalogTab = 'shrimp' | 'feed' | 'treatment' | 'supplement' | 'diagnosis' | 'harvest-summary';
+
+const TAB_TO_API: Record<string, string> = {
+  shrimp: '/api/catalogs/shrimp-types',
+  feed: '/api/catalogs/feed-types',
+  treatment: '/api/catalogs/treatment-types',
+  supplement: '/api/catalogs/supplement-types',
+  diagnosis: '/api/catalogs/diagnosis-types',
+};
+
+interface FormState {
+  key: string;
+  nameEn: string;
+  nameVi: string;
+  description: string;
+  protein: string;
+  category: string;
+  symptoms: string;
+}
+
+const emptyForm: FormState = { key: '', nameEn: '', nameVi: '', description: '', protein: '', category: '', symptoms: '' };
 
 export default function CatalogsPage() {
   const { language } = useLanguage();
   const { shrimpTypes, feedTypes, treatmentTypes, supplementTypes, diagnosisTypes } = useAppData();
   const { hasPermission } = useAuth();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState('shrimp');
+  const [activeTab, setActiveTab] = useState<CatalogTab>('shrimp');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editItem, setEditItem] = useState<unknown>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState>(emptyForm);
+  const [deleteTarget, setDeleteTarget] = useState<{ key: string; tab: CatalogTab } | null>(null);
 
   const { data: harvestSettings, isLoading: isLoadingSettings } = useQuery<HarvestSummarySettings>({
     queryKey: ['/api/catalogs/harvest-summary-settings'],
@@ -60,6 +93,57 @@ export default function CatalogsPage() {
     },
   });
 
+  const createMutation = useMutation({
+    mutationFn: async ({ tab, data }: { tab: CatalogTab; data: Record<string, unknown> }) => {
+      const res = await apiRequest('POST', TAB_TO_API[tab], data);
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [TAB_TO_API[variables.tab]] });
+      setIsModalOpen(false);
+      toast({
+        title: language === 'en' ? 'Created successfully' : 'Tạo thành công',
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: language === 'en' ? 'Error' : 'Lỗi', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ tab, key, data }: { tab: CatalogTab; key: string; data: Record<string, unknown> }) => {
+      const res = await apiRequest('PATCH', `${TAB_TO_API[tab]}/${key}`, data);
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [TAB_TO_API[variables.tab]] });
+      setIsModalOpen(false);
+      toast({
+        title: language === 'en' ? 'Updated successfully' : 'Cập nhật thành công',
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: language === 'en' ? 'Error' : 'Lỗi', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async ({ tab, key }: { tab: CatalogTab; key: string }) => {
+      const res = await apiRequest('DELETE', `${TAB_TO_API[tab]}/${key}`);
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [TAB_TO_API[variables.tab]] });
+      setDeleteTarget(null);
+      toast({
+        title: language === 'en' ? 'Deleted successfully' : 'Xóa thành công',
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: language === 'en' ? 'Error' : 'Lỗi', description: err.message, variant: 'destructive' });
+    },
+  });
+
   const handleSettingChange = (key: keyof HarvestSummarySettings, value: boolean | number | string) => {
     updateSettingsMutation.mutate({ [key]: value });
   };
@@ -75,18 +159,114 @@ export default function CatalogsPage() {
   }
 
   const handleAdd = () => {
-    setEditItem(null);
+    setEditingKey(null);
+    setForm(emptyForm);
     setIsModalOpen(true);
   };
 
-  const handleEdit = (item: unknown) => {
-    setEditItem(item);
+  const handleEdit = (item: ShrimpType | FeedType | TreatmentType | SupplementType | DiagnosisType) => {
+    setEditingKey(item.key);
+    setForm({
+      key: item.key,
+      nameEn: item.nameEn,
+      nameVi: item.nameVi,
+      description: item.description || '',
+      protein: 'protein' in item ? String(item.protein) : '',
+      category: 'category' in item ? item.category : '',
+      symptoms: 'symptoms' in item ? item.symptoms : '',
+    });
     setIsModalOpen(true);
   };
+
+  const handleSave = () => {
+    if (!form.key.trim() || !form.nameEn.trim() || !form.nameVi.trim()) {
+      toast({ title: language === 'en' ? 'Please fill required fields' : 'Vui lòng điền các trường bắt buộc', variant: 'destructive' });
+      return;
+    }
+
+    let data: Record<string, unknown> = {
+      key: form.key.trim().toLowerCase().replace(/\s+/g, '_'),
+      nameEn: form.nameEn.trim(),
+      nameVi: form.nameVi.trim(),
+      description: form.description.trim(),
+    };
+
+    if (activeTab === 'feed') {
+      data.protein = parseInt(form.protein) || 0;
+    } else if (activeTab === 'treatment' || activeTab === 'supplement') {
+      data.category = form.category.trim();
+    } else if (activeTab === 'diagnosis') {
+      data.symptoms = form.symptoms.trim();
+    }
+
+    if (editingKey) {
+      updateMutation.mutate({ tab: activeTab, key: editingKey, data });
+    } else {
+      createMutation.mutate({ tab: activeTab, data });
+    }
+  };
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
+  const renderTable = (
+    tab: CatalogTab,
+    items: Array<ShrimpType | FeedType | TreatmentType | SupplementType | DiagnosisType>,
+    titleEn: string,
+    titleVi: string,
+    extraColumns?: { headerEn: string; headerVi: string; render: (item: any) => React.ReactNode }[]
+  ) => (
+    <TabsContent value={tab} className="mt-0">
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="font-medium">{language === 'en' ? titleEn : titleVi} ({items.length})</h3>
+        <Button size="sm" onClick={handleAdd} data-testid={`button-add-${tab}`}>
+          <Plus className="h-4 w-4 mr-2" />
+          {language === 'en' ? 'Add Type' : 'Thêm loại'}
+        </Button>
+      </div>
+      <div className="border rounded-lg">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Key</TableHead>
+              <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
+              <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
+              {extraColumns?.map((col, i) => (
+                <TableHead key={i}>{language === 'en' ? col.headerEn : col.headerVi}</TableHead>
+              ))}
+              <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
+              <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={item.key} data-testid={`row-catalog-${item.key}`}>
+                <TableCell><Badge variant="outline">{item.key}</Badge></TableCell>
+                <TableCell>{item.nameEn}</TableCell>
+                <TableCell>{item.nameVi}</TableCell>
+                {extraColumns?.map((col, i) => (
+                  <TableCell key={i}>{col.render(item)}</TableCell>
+                ))}
+                <TableCell className="text-muted-foreground">{item.description}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-${item.key}`}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteTarget({ key: item.key, tab })} data-testid={`button-delete-${item.key}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </TabsContent>
+  );
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-catalogs-title">
           <BookOpen className="h-6 w-6" />
@@ -98,7 +278,7 @@ export default function CatalogsPage() {
       </div>
 
       <Card>
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as CatalogTab)}>
           <CardHeader className="border-b pb-0">
             <TabsList className="grid grid-cols-6 w-full max-w-3xl">
               <TabsTrigger value="shrimp" data-testid="tab-shrimp">
@@ -123,235 +303,24 @@ export default function CatalogsPage() {
           </CardHeader>
 
           <CardContent className="pt-6">
-            {/* Shrimp Types */}
-            <TabsContent value="shrimp" className="mt-0">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Shrimp Types' : 'Loại tôm'} ({shrimpTypes.length})</h3>
-                <Button size="sm" onClick={handleAdd} data-testid="button-add-shrimp">
-                  <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Type' : 'Thêm loại'}
-                </Button>
-              </div>
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Key</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {shrimpTypes.map((type) => (
-                      <TableRow key={type.key}>
-                        <TableCell><Badge variant="outline">{type.key}</Badge></TableCell>
-                        <TableCell>{type.nameEn}</TableCell>
-                        <TableCell>{type.nameVi}</TableCell>
-                        <TableCell className="text-muted-foreground">{type.description}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => handleEdit(type)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
+            {renderTable('shrimp', shrimpTypes, 'Shrimp Types', 'Loại tôm')}
 
-            {/* Feed Types */}
-            <TabsContent value="feed" className="mt-0">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Feed Types' : 'Loại thức ăn'} ({feedTypes.length})</h3>
-                <Button size="sm" onClick={handleAdd}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Type' : 'Thêm loại'}
-                </Button>
-              </div>
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Key</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Protein %' : 'Protein %'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {feedTypes.map((type) => (
-                      <TableRow key={type.key}>
-                        <TableCell><Badge variant="outline">{type.key}</Badge></TableCell>
-                        <TableCell>{type.nameEn}</TableCell>
-                        <TableCell>{type.nameVi}</TableCell>
-                        <TableCell>{type.protein}%</TableCell>
-                        <TableCell className="text-muted-foreground">{type.description}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => handleEdit(type)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
+            {renderTable('feed', feedTypes, 'Feed Types', 'Loại thức ăn', [
+              { headerEn: 'Protein %', headerVi: 'Protein %', render: (item: FeedType) => `${item.protein}%` },
+            ])}
 
-            {/* Treatment Types */}
-            <TabsContent value="treatment" className="mt-0">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Treatment Types' : 'Loại điều trị'} ({treatmentTypes.length})</h3>
-                <Button size="sm" onClick={handleAdd}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Type' : 'Thêm loại'}
-                </Button>
-              </div>
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Key</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Category' : 'Danh mục'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {treatmentTypes.map((type) => (
-                      <TableRow key={type.key}>
-                        <TableCell><Badge variant="outline">{type.key}</Badge></TableCell>
-                        <TableCell>{type.nameEn}</TableCell>
-                        <TableCell>{type.nameVi}</TableCell>
-                        <TableCell><Badge>{type.category}</Badge></TableCell>
-                        <TableCell className="text-muted-foreground">{type.description}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => handleEdit(type)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
+            {renderTable('treatment', treatmentTypes, 'Treatment Types', 'Loại điều trị', [
+              { headerEn: 'Category', headerVi: 'Danh mục', render: (item: TreatmentType) => <Badge>{item.category}</Badge> },
+            ])}
 
-            {/* Supplement Types */}
-            <TabsContent value="supplement" className="mt-0">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Supplement Types' : 'Loại bổ sung'} ({supplementTypes.length})</h3>
-                <Button size="sm" onClick={handleAdd}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Type' : 'Thêm loại'}
-                </Button>
-              </div>
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Key</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Category' : 'Danh mục'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {supplementTypes.map((type) => (
-                      <TableRow key={type.key}>
-                        <TableCell><Badge variant="outline">{type.key}</Badge></TableCell>
-                        <TableCell>{type.nameEn}</TableCell>
-                        <TableCell>{type.nameVi}</TableCell>
-                        <TableCell><Badge variant="secondary">{type.category}</Badge></TableCell>
-                        <TableCell className="text-muted-foreground">{type.description}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => handleEdit(type)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
+            {renderTable('supplement', supplementTypes, 'Supplement Types', 'Loại bổ sung', [
+              { headerEn: 'Category', headerVi: 'Danh mục', render: (item: SupplementType) => <Badge variant="secondary">{item.category}</Badge> },
+            ])}
 
-            {/* Diagnosis Types */}
-            <TabsContent value="diagnosis" className="mt-0">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Diagnosis Types' : 'Loại chẩn đoán'} ({diagnosisTypes.length})</h3>
-                <Button size="sm" onClick={handleAdd}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Type' : 'Thêm loại'}
-                </Button>
-              </div>
-              <div className="border rounded-lg">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Key</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Symptoms' : 'Triệu chứng'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {diagnosisTypes.map((type) => (
-                      <TableRow key={type.key}>
-                        <TableCell><Badge variant="outline">{type.key}</Badge></TableCell>
-                        <TableCell>{type.nameEn}</TableCell>
-                        <TableCell>{type.nameVi}</TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{type.symptoms}</TableCell>
-                        <TableCell className="text-muted-foreground">{type.description}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => handleEdit(type)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
+            {renderTable('diagnosis', diagnosisTypes, 'Diagnosis Types', 'Loại chẩn đoán', [
+              { headerEn: 'Symptoms', headerVi: 'Triệu chứng', render: (item: DiagnosisType) => <span className="text-muted-foreground text-sm">{item.symptoms}</span> },
+            ])}
 
-            {/* Harvest Summary Settings */}
             <TabsContent value="harvest-summary" className="mt-0">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-medium flex items-center gap-2">
@@ -366,7 +335,6 @@ export default function CatalogsPage() {
                 </div>
               ) : harvestSettings ? (
                 <div className="space-y-6">
-                  {/* Media Settings */}
                   <div className="border rounded-lg p-4 space-y-4">
                     <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
                       {language === 'en' ? 'Media Settings' : 'Cài đặt phương tiện'}
@@ -423,7 +391,6 @@ export default function CatalogsPage() {
                     </div>
                   </div>
 
-                  {/* Display Fields Settings */}
                   <div className="border rounded-lg p-4 space-y-4">
                     <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
                       {language === 'en' ? 'Display Fields' : 'Các trường hiển thị'}
@@ -434,94 +401,28 @@ export default function CatalogsPage() {
                         : 'Chọn các trường hiển thị trên trang tóm tắt thu hoạch công khai.'}
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-total-feed" className="cursor-pointer">
-                          {language === 'en' ? 'Total Feed' : 'Tổng thức ăn'}
-                        </Label>
-                        <Switch
-                          id="show-total-feed"
-                          checked={harvestSettings.showTotalFeed}
-                          onCheckedChange={(v) => handleSettingChange('showTotalFeed', v)}
-                          data-testid="switch-show-total-feed"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-total-mortality" className="cursor-pointer">
-                          {language === 'en' ? 'Total Mortality' : 'Tổng tử vong'}
-                        </Label>
-                        <Switch
-                          id="show-total-mortality"
-                          checked={harvestSettings.showTotalMortality}
-                          onCheckedChange={(v) => handleSettingChange('showTotalMortality', v)}
-                          data-testid="switch-show-total-mortality"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-biomass" className="cursor-pointer">
-                          {language === 'en' ? 'Biomass' : 'Sinh khối'}
-                        </Label>
-                        <Switch
-                          id="show-biomass"
-                          checked={harvestSettings.showBiomass}
-                          onCheckedChange={(v) => handleSettingChange('showBiomass', v)}
-                          data-testid="switch-show-biomass"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-water-quality" className="cursor-pointer">
-                          {language === 'en' ? 'Water Quality' : 'Chất lượng nước'}
-                        </Label>
-                        <Switch
-                          id="show-water-quality"
-                          checked={harvestSettings.showWaterQuality}
-                          onCheckedChange={(v) => handleSettingChange('showWaterQuality', v)}
-                          data-testid="switch-show-water-quality"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-shrimp-type" className="cursor-pointer">
-                          {language === 'en' ? 'Shrimp Type' : 'Loại tôm'}
-                        </Label>
-                        <Switch
-                          id="show-shrimp-type"
-                          checked={harvestSettings.showShrimpType}
-                          onCheckedChange={(v) => handleSettingChange('showShrimpType', v)}
-                          data-testid="switch-show-shrimp-type"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-harvest-method" className="cursor-pointer">
-                          {language === 'en' ? 'Harvest Method' : 'Phương pháp thu hoạch'}
-                        </Label>
-                        <Switch
-                          id="show-harvest-method"
-                          checked={harvestSettings.showHarvestMethod}
-                          onCheckedChange={(v) => handleSettingChange('showHarvestMethod', v)}
-                          data-testid="switch-show-harvest-method"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-date-range" className="cursor-pointer">
-                          {language === 'en' ? 'Date Range' : 'Khoảng thời gian'}
-                        </Label>
-                        <Switch
-                          id="show-date-range"
-                          checked={harvestSettings.showDateRange}
-                          onCheckedChange={(v) => handleSettingChange('showDateRange', v)}
-                          data-testid="switch-show-date-range"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between p-3 border rounded-lg">
-                        <Label htmlFor="show-notes" className="cursor-pointer">
-                          {language === 'en' ? 'Notes' : 'Ghi chú'}
-                        </Label>
-                        <Switch
-                          id="show-notes"
-                          checked={harvestSettings.showNotes}
-                          onCheckedChange={(v) => handleSettingChange('showNotes', v)}
-                          data-testid="switch-show-notes"
-                        />
-                      </div>
+                      {([
+                        ['showTotalFeed', 'Total Feed', 'Tổng thức ăn'],
+                        ['showTotalMortality', 'Total Mortality', 'Tổng tử vong'],
+                        ['showBiomass', 'Biomass', 'Sinh khối'],
+                        ['showWaterQuality', 'Water Quality', 'Chất lượng nước'],
+                        ['showShrimpType', 'Shrimp Type', 'Loại tôm'],
+                        ['showHarvestMethod', 'Harvest Method', 'Phương pháp thu hoạch'],
+                        ['showDateRange', 'Date Range', 'Khoảng thời gian'],
+                        ['showNotes', 'Notes', 'Ghi chú'],
+                      ] as const).map(([field, labelEn, labelVi]) => (
+                        <div key={field} className="flex items-center justify-between p-3 border rounded-lg">
+                          <Label htmlFor={`show-${field}`} className="cursor-pointer">
+                            {language === 'en' ? labelEn : labelVi}
+                          </Label>
+                          <Switch
+                            id={`show-${field}`}
+                            checked={(harvestSettings as any)[field]}
+                            onCheckedChange={(v) => handleSettingChange(field, v)}
+                            data-testid={`switch-${field}`}
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
 
@@ -538,12 +439,11 @@ export default function CatalogsPage() {
         </Tabs>
       </Card>
 
-      {/* Add/Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editItem
+              {editingKey
                 ? (language === 'en' ? 'Edit Item' : 'Sửa mục')
                 : (language === 'en' ? 'Add New Item' : 'Thêm mục mới')}
             </DialogTitle>
@@ -553,32 +453,120 @@ export default function CatalogsPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Key</Label>
-              <Input placeholder="unique_key" />
+              <Label>Key *</Label>
+              <Input
+                placeholder="unique_key"
+                value={form.key}
+                onChange={(e) => setForm(f => ({ ...f, key: e.target.value }))}
+                disabled={!!editingKey}
+                data-testid="input-catalog-key"
+              />
             </div>
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Name (English)' : 'Tên (Tiếng Anh)'}</Label>
-              <Input placeholder="Name in English" />
+              <Label>{language === 'en' ? 'Name (English)' : 'Tên (Tiếng Anh)'} *</Label>
+              <Input
+                placeholder="Name in English"
+                value={form.nameEn}
+                onChange={(e) => setForm(f => ({ ...f, nameEn: e.target.value }))}
+                data-testid="input-catalog-name-en"
+              />
             </div>
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Name (Vietnamese)' : 'Tên (Tiếng Việt)'}</Label>
-              <Input placeholder="Tên tiếng Việt" />
+              <Label>{language === 'en' ? 'Name (Vietnamese)' : 'Tên (Tiếng Việt)'} *</Label>
+              <Input
+                placeholder="Tên tiếng Việt"
+                value={form.nameVi}
+                onChange={(e) => setForm(f => ({ ...f, nameVi: e.target.value }))}
+                data-testid="input-catalog-name-vi"
+              />
             </div>
+
+            {activeTab === 'feed' && (
+              <div className="space-y-2">
+                <Label>Protein %</Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={form.protein}
+                  onChange={(e) => setForm(f => ({ ...f, protein: e.target.value }))}
+                  data-testid="input-catalog-protein"
+                />
+              </div>
+            )}
+
+            {(activeTab === 'treatment' || activeTab === 'supplement') && (
+              <div className="space-y-2">
+                <Label>{language === 'en' ? 'Category' : 'Danh mục'}</Label>
+                <Input
+                  placeholder={language === 'en' ? 'e.g. Antibiotic, Mineral' : 'VD: Kháng sinh, Khoáng'}
+                  value={form.category}
+                  onChange={(e) => setForm(f => ({ ...f, category: e.target.value }))}
+                  data-testid="input-catalog-category"
+                />
+              </div>
+            )}
+
+            {activeTab === 'diagnosis' && (
+              <div className="space-y-2">
+                <Label>{language === 'en' ? 'Symptoms' : 'Triệu chứng'}</Label>
+                <Input
+                  placeholder={language === 'en' ? 'Common symptoms' : 'Triệu chứng thường gặp'}
+                  value={form.symptoms}
+                  onChange={(e) => setForm(f => ({ ...f, symptoms: e.target.value }))}
+                  data-testid="input-catalog-symptoms"
+                />
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label>{language === 'en' ? 'Description' : 'Mô tả'}</Label>
-              <Textarea placeholder={language === 'en' ? 'Enter description...' : 'Nhập mô tả...'} />
+              <Textarea
+                placeholder={language === 'en' ? 'Enter description...' : 'Nhập mô tả...'}
+                value={form.description}
+                onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
+                data-testid="input-catalog-description"
+              />
             </div>
             <div className="flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setIsModalOpen(false)}>
+              <Button variant="outline" onClick={() => setIsModalOpen(false)} data-testid="button-catalog-cancel">
                 {language === 'en' ? 'Cancel' : 'Hủy'}
               </Button>
-              <Button className="gradient-bg border-0" onClick={() => setIsModalOpen(false)}>
+              <Button className="gradient-bg border-0" onClick={handleSave} disabled={isSaving} data-testid="button-catalog-save">
+                {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {language === 'en' ? 'Save' : 'Lưu'}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {language === 'en' ? 'Confirm Delete' : 'Xác nhận xóa'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {language === 'en'
+                ? `Are you sure you want to delete "${deleteTarget?.key}"? This action cannot be undone.`
+                : `Bạn có chắc muốn xóa "${deleteTarget?.key}"? Hành động này không thể hoàn tác.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-delete-cancel">
+              {language === 'en' ? 'Cancel' : 'Hủy'}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteTarget && deleteMutation.mutate({ tab: deleteTarget.tab, key: deleteTarget.key })}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-delete-confirm"
+            >
+              {deleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {language === 'en' ? 'Delete' : 'Xóa'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

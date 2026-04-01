@@ -409,28 +409,83 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getShrimpTypes(): Promise<ShrimpType[]> {
-    const types = await db.select().from(shrimpTypesTable);
-    return types;
+    return await db.select().from(shrimpTypesTable);
+  }
+  async createShrimpType(type: ShrimpType): Promise<ShrimpType> {
+    const [created] = await db.insert(shrimpTypesTable).values(type).returning();
+    return created;
+  }
+  async updateShrimpType(key: string, updates: Partial<ShrimpType>): Promise<ShrimpType | undefined> {
+    const [updated] = await db.update(shrimpTypesTable).set(updates).where(eq(shrimpTypesTable.key, key)).returning();
+    return updated;
+  }
+  async deleteShrimpType(key: string): Promise<boolean> {
+    const result = await db.delete(shrimpTypesTable).where(eq(shrimpTypesTable.key, key)).returning();
+    return result.length > 0;
   }
 
   async getFeedTypes(): Promise<FeedType[]> {
-    const types = await db.select().from(feedTypesTable);
-    return types;
+    return await db.select().from(feedTypesTable);
+  }
+  async createFeedType(type: FeedType): Promise<FeedType> {
+    const [created] = await db.insert(feedTypesTable).values(type).returning();
+    return created;
+  }
+  async updateFeedType(key: string, updates: Partial<FeedType>): Promise<FeedType | undefined> {
+    const [updated] = await db.update(feedTypesTable).set(updates).where(eq(feedTypesTable.key, key)).returning();
+    return updated;
+  }
+  async deleteFeedType(key: string): Promise<boolean> {
+    const result = await db.delete(feedTypesTable).where(eq(feedTypesTable.key, key)).returning();
+    return result.length > 0;
   }
 
   async getTreatmentTypes(): Promise<TreatmentType[]> {
-    const types = await db.select().from(treatmentTypesTable);
-    return types;
+    return await db.select().from(treatmentTypesTable);
+  }
+  async createTreatmentType(type: TreatmentType): Promise<TreatmentType> {
+    const [created] = await db.insert(treatmentTypesTable).values(type).returning();
+    return created;
+  }
+  async updateTreatmentType(key: string, updates: Partial<TreatmentType>): Promise<TreatmentType | undefined> {
+    const [updated] = await db.update(treatmentTypesTable).set(updates).where(eq(treatmentTypesTable.key, key)).returning();
+    return updated;
+  }
+  async deleteTreatmentType(key: string): Promise<boolean> {
+    const result = await db.delete(treatmentTypesTable).where(eq(treatmentTypesTable.key, key)).returning();
+    return result.length > 0;
   }
 
   async getSupplementTypes(): Promise<SupplementType[]> {
-    const types = await db.select().from(supplementTypesTable);
-    return types;
+    return await db.select().from(supplementTypesTable);
+  }
+  async createSupplementType(type: SupplementType): Promise<SupplementType> {
+    const [created] = await db.insert(supplementTypesTable).values(type).returning();
+    return created;
+  }
+  async updateSupplementType(key: string, updates: Partial<SupplementType>): Promise<SupplementType | undefined> {
+    const [updated] = await db.update(supplementTypesTable).set(updates).where(eq(supplementTypesTable.key, key)).returning();
+    return updated;
+  }
+  async deleteSupplementType(key: string): Promise<boolean> {
+    const result = await db.delete(supplementTypesTable).where(eq(supplementTypesTable.key, key)).returning();
+    return result.length > 0;
   }
 
   async getDiagnosisTypes(): Promise<DiagnosisType[]> {
-    const types = await db.select().from(diagnosisTypesTable);
-    return types;
+    return await db.select().from(diagnosisTypesTable);
+  }
+  async createDiagnosisType(type: DiagnosisType): Promise<DiagnosisType> {
+    const [created] = await db.insert(diagnosisTypesTable).values(type).returning();
+    return created;
+  }
+  async updateDiagnosisType(key: string, updates: Partial<DiagnosisType>): Promise<DiagnosisType | undefined> {
+    const [updated] = await db.update(diagnosisTypesTable).set(updates).where(eq(diagnosisTypesTable.key, key)).returning();
+    return updated;
+  }
+  async deleteDiagnosisType(key: string): Promise<boolean> {
+    const result = await db.delete(diagnosisTypesTable).where(eq(diagnosisTypesTable.key, key)).returning();
+    return result.length > 0;
   }
 
   async getHarvestSummarySettings(): Promise<HarvestSummarySettings> {

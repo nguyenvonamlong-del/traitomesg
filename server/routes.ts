@@ -827,6 +827,175 @@ export async function registerRoutes(
     return res.json(types);
   });
 
+  app.post("/api/catalogs/shrimp-types", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { key, nameEn, nameVi, description } = req.body;
+      if (!key || !nameEn || !nameVi) return res.status(400).json({ error: "Missing required fields" });
+      const existing = await storage.getShrimpTypes();
+      if (existing.find(t => t.key === key)) return res.status(409).json({ error: "Key already exists" });
+      const created = await storage.createShrimpType({ key, nameEn, nameVi, description: description || '' });
+      cache.invalidate(CACHE_KEYS.SHRIMP_TYPES);
+      return res.status(201).json(created);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.patch("/api/catalogs/shrimp-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { nameEn, nameVi, description } = req.body;
+      const updates: Record<string, string> = {};
+      if (typeof nameEn === 'string') updates.nameEn = nameEn;
+      if (typeof nameVi === 'string') updates.nameVi = nameVi;
+      if (typeof description === 'string') updates.description = description;
+      const updated = await storage.updateShrimpType(req.params.key, updates);
+      if (!updated) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.SHRIMP_TYPES);
+      return res.json(updated);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.delete("/api/catalogs/shrimp-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const deleted = await storage.deleteShrimpType(req.params.key);
+      if (!deleted) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.SHRIMP_TYPES);
+      return res.json({ success: true });
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+
+  app.post("/api/catalogs/feed-types", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { key, nameEn, nameVi, protein, description } = req.body;
+      if (!key || !nameEn || !nameVi) return res.status(400).json({ error: "Missing required fields" });
+      const existing = await storage.getFeedTypes();
+      if (existing.find(t => t.key === key)) return res.status(409).json({ error: "Key already exists" });
+      const created = await storage.createFeedType({ key, nameEn, nameVi, protein: protein || 0, description: description || '' });
+      cache.invalidate(CACHE_KEYS.FEED_TYPES);
+      return res.status(201).json(created);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.patch("/api/catalogs/feed-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { nameEn, nameVi, protein, description } = req.body;
+      const updates: Record<string, unknown> = {};
+      if (typeof nameEn === 'string') updates.nameEn = nameEn;
+      if (typeof nameVi === 'string') updates.nameVi = nameVi;
+      if (typeof description === 'string') updates.description = description;
+      if (protein !== undefined) updates.protein = parseInt(protein) || 0;
+      const updated = await storage.updateFeedType(req.params.key, updates);
+      if (!updated) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.FEED_TYPES);
+      return res.json(updated);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.delete("/api/catalogs/feed-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const deleted = await storage.deleteFeedType(req.params.key);
+      if (!deleted) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.FEED_TYPES);
+      return res.json({ success: true });
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+
+  app.post("/api/catalogs/treatment-types", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { key, nameEn, nameVi, category, description } = req.body;
+      if (!key || !nameEn || !nameVi) return res.status(400).json({ error: "Missing required fields" });
+      const existing = await storage.getTreatmentTypes();
+      if (existing.find(t => t.key === key)) return res.status(409).json({ error: "Key already exists" });
+      const created = await storage.createTreatmentType({ key, nameEn, nameVi, category: category || '', description: description || '' });
+      cache.invalidate(CACHE_KEYS.TREATMENT_TYPES);
+      return res.status(201).json(created);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.patch("/api/catalogs/treatment-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { nameEn, nameVi, category, description } = req.body;
+      const updates: Record<string, string> = {};
+      if (typeof nameEn === 'string') updates.nameEn = nameEn;
+      if (typeof nameVi === 'string') updates.nameVi = nameVi;
+      if (typeof category === 'string') updates.category = category;
+      if (typeof description === 'string') updates.description = description;
+      const updated = await storage.updateTreatmentType(req.params.key, updates);
+      if (!updated) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.TREATMENT_TYPES);
+      return res.json(updated);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.delete("/api/catalogs/treatment-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const deleted = await storage.deleteTreatmentType(req.params.key);
+      if (!deleted) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.TREATMENT_TYPES);
+      return res.json({ success: true });
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+
+  app.post("/api/catalogs/supplement-types", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { key, nameEn, nameVi, category, description } = req.body;
+      if (!key || !nameEn || !nameVi) return res.status(400).json({ error: "Missing required fields" });
+      const existing = await storage.getSupplementTypes();
+      if (existing.find(t => t.key === key)) return res.status(409).json({ error: "Key already exists" });
+      const created = await storage.createSupplementType({ key, nameEn, nameVi, category: category || '', description: description || '' });
+      cache.invalidate(CACHE_KEYS.SUPPLEMENT_TYPES);
+      return res.status(201).json(created);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.patch("/api/catalogs/supplement-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { nameEn, nameVi, category, description } = req.body;
+      const updates: Record<string, string> = {};
+      if (typeof nameEn === 'string') updates.nameEn = nameEn;
+      if (typeof nameVi === 'string') updates.nameVi = nameVi;
+      if (typeof category === 'string') updates.category = category;
+      if (typeof description === 'string') updates.description = description;
+      const updated = await storage.updateSupplementType(req.params.key, updates);
+      if (!updated) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.SUPPLEMENT_TYPES);
+      return res.json(updated);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.delete("/api/catalogs/supplement-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const deleted = await storage.deleteSupplementType(req.params.key);
+      if (!deleted) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.SUPPLEMENT_TYPES);
+      return res.json({ success: true });
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+
+  app.post("/api/catalogs/diagnosis-types", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { key, nameEn, nameVi, symptoms, description } = req.body;
+      if (!key || !nameEn || !nameVi) return res.status(400).json({ error: "Missing required fields" });
+      const existing = await storage.getDiagnosisTypes();
+      if (existing.find(t => t.key === key)) return res.status(409).json({ error: "Key already exists" });
+      const created = await storage.createDiagnosisType({ key, nameEn, nameVi, symptoms: symptoms || '', description: description || '' });
+      cache.invalidate(CACHE_KEYS.DIAGNOSIS_TYPES);
+      return res.status(201).json(created);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.patch("/api/catalogs/diagnosis-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const { nameEn, nameVi, symptoms, description } = req.body;
+      const updates: Record<string, string> = {};
+      if (typeof nameEn === 'string') updates.nameEn = nameEn;
+      if (typeof nameVi === 'string') updates.nameVi = nameVi;
+      if (typeof symptoms === 'string') updates.symptoms = symptoms;
+      if (typeof description === 'string') updates.description = description;
+      const updated = await storage.updateDiagnosisType(req.params.key, updates);
+      if (!updated) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.DIAGNOSIS_TYPES);
+      return res.json(updated);
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+  app.delete("/api/catalogs/diagnosis-types/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    try {
+      const deleted = await storage.deleteDiagnosisType(req.params.key);
+      if (!deleted) return res.status(404).json({ error: "Not found" });
+      cache.invalidate(CACHE_KEYS.DIAGNOSIS_TYPES);
+      return res.json({ success: true });
+    } catch (err: any) { return res.status(500).json({ error: "Internal server error" }); }
+  });
+
   app.get("/api/catalogs/harvest-summary-settings", async (req, res) => {
     let settings = cache.get(CACHE_KEYS.HARVEST_SETTINGS);
     if (!settings) {

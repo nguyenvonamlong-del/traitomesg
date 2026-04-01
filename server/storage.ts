@@ -71,10 +71,25 @@ export interface IStorage {
   
   // Catalog operations
   getShrimpTypes(): Promise<ShrimpType[]>;
+  createShrimpType(type: ShrimpType): Promise<ShrimpType>;
+  updateShrimpType(key: string, updates: Partial<ShrimpType>): Promise<ShrimpType | undefined>;
+  deleteShrimpType(key: string): Promise<boolean>;
   getFeedTypes(): Promise<FeedType[]>;
+  createFeedType(type: FeedType): Promise<FeedType>;
+  updateFeedType(key: string, updates: Partial<FeedType>): Promise<FeedType | undefined>;
+  deleteFeedType(key: string): Promise<boolean>;
   getTreatmentTypes(): Promise<TreatmentType[]>;
+  createTreatmentType(type: TreatmentType): Promise<TreatmentType>;
+  updateTreatmentType(key: string, updates: Partial<TreatmentType>): Promise<TreatmentType | undefined>;
+  deleteTreatmentType(key: string): Promise<boolean>;
   getSupplementTypes(): Promise<SupplementType[]>;
+  createSupplementType(type: SupplementType): Promise<SupplementType>;
+  updateSupplementType(key: string, updates: Partial<SupplementType>): Promise<SupplementType | undefined>;
+  deleteSupplementType(key: string): Promise<boolean>;
   getDiagnosisTypes(): Promise<DiagnosisType[]>;
+  createDiagnosisType(type: DiagnosisType): Promise<DiagnosisType>;
+  updateDiagnosisType(key: string, updates: Partial<DiagnosisType>): Promise<DiagnosisType | undefined>;
+  deleteDiagnosisType(key: string): Promise<boolean>;
   getHarvestSummarySettings(): Promise<HarvestSummarySettings>;
   updateHarvestSummarySettings(settings: Partial<HarvestSummarySettings>): Promise<HarvestSummarySettings>;
   
@@ -572,21 +587,101 @@ export class MemStorage implements IStorage {
   async getShrimpTypes(): Promise<ShrimpType[]> {
     return shrimpTypesCatalog;
   }
-  
+  async createShrimpType(type: ShrimpType): Promise<ShrimpType> {
+    shrimpTypesCatalog.push(type);
+    return type;
+  }
+  async updateShrimpType(key: string, updates: Partial<ShrimpType>): Promise<ShrimpType | undefined> {
+    const idx = shrimpTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return undefined;
+    shrimpTypesCatalog[idx] = { ...shrimpTypesCatalog[idx], ...updates };
+    return shrimpTypesCatalog[idx];
+  }
+  async deleteShrimpType(key: string): Promise<boolean> {
+    const idx = shrimpTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return false;
+    shrimpTypesCatalog.splice(idx, 1);
+    return true;
+  }
+
   async getFeedTypes(): Promise<FeedType[]> {
     return feedTypesCatalog;
   }
-  
+  async createFeedType(type: FeedType): Promise<FeedType> {
+    feedTypesCatalog.push(type);
+    return type;
+  }
+  async updateFeedType(key: string, updates: Partial<FeedType>): Promise<FeedType | undefined> {
+    const idx = feedTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return undefined;
+    feedTypesCatalog[idx] = { ...feedTypesCatalog[idx], ...updates };
+    return feedTypesCatalog[idx];
+  }
+  async deleteFeedType(key: string): Promise<boolean> {
+    const idx = feedTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return false;
+    feedTypesCatalog.splice(idx, 1);
+    return true;
+  }
+
   async getTreatmentTypes(): Promise<TreatmentType[]> {
     return treatmentTypesCatalog;
   }
-  
+  async createTreatmentType(type: TreatmentType): Promise<TreatmentType> {
+    treatmentTypesCatalog.push(type);
+    return type;
+  }
+  async updateTreatmentType(key: string, updates: Partial<TreatmentType>): Promise<TreatmentType | undefined> {
+    const idx = treatmentTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return undefined;
+    treatmentTypesCatalog[idx] = { ...treatmentTypesCatalog[idx], ...updates };
+    return treatmentTypesCatalog[idx];
+  }
+  async deleteTreatmentType(key: string): Promise<boolean> {
+    const idx = treatmentTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return false;
+    treatmentTypesCatalog.splice(idx, 1);
+    return true;
+  }
+
   async getSupplementTypes(): Promise<SupplementType[]> {
     return supplementTypesCatalog;
   }
-  
+  async createSupplementType(type: SupplementType): Promise<SupplementType> {
+    supplementTypesCatalog.push(type);
+    return type;
+  }
+  async updateSupplementType(key: string, updates: Partial<SupplementType>): Promise<SupplementType | undefined> {
+    const idx = supplementTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return undefined;
+    supplementTypesCatalog[idx] = { ...supplementTypesCatalog[idx], ...updates };
+    return supplementTypesCatalog[idx];
+  }
+  async deleteSupplementType(key: string): Promise<boolean> {
+    const idx = supplementTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return false;
+    supplementTypesCatalog.splice(idx, 1);
+    return true;
+  }
+
   async getDiagnosisTypes(): Promise<DiagnosisType[]> {
     return diagnosisTypesCatalog;
+  }
+  async createDiagnosisType(type: DiagnosisType): Promise<DiagnosisType> {
+    diagnosisTypesCatalog.push(type);
+    return type;
+  }
+  async updateDiagnosisType(key: string, updates: Partial<DiagnosisType>): Promise<DiagnosisType | undefined> {
+    const idx = diagnosisTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return undefined;
+    diagnosisTypesCatalog[idx] = { ...diagnosisTypesCatalog[idx], ...updates };
+    return diagnosisTypesCatalog[idx];
+  }
+  async deleteDiagnosisType(key: string): Promise<boolean> {
+    const idx = diagnosisTypesCatalog.findIndex(t => t.key === key);
+    if (idx === -1) return false;
+    diagnosisTypesCatalog.splice(idx, 1);
+    return true;
   }
 
   private harvestSummarySettings: HarvestSummarySettings = {
