@@ -235,15 +235,49 @@ export default function DailyReportPage() {
                 <FormField
                   control={form.control}
                   name="date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('report.date')}</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} data-testid="input-date" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  render={({ field }) => {
+                    const toDisplay = (isoVal: string) => {
+                      if (language !== 'vi' || !isoVal) return isoVal;
+                      const [y, m, d] = isoVal.split('-');
+                      return `${d}/${m}/${y}`;
+                    };
+                    const toIso = (display: string) => {
+                      if (language !== 'vi') return display;
+                      const cleaned = display.replace(/[^0-9/]/g, '');
+                      const parts = cleaned.split('/');
+                      if (parts.length === 3 && parts[2].length === 4) {
+                        return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                      }
+                      return field.value;
+                    };
+                    return (
+                      <FormItem>
+                        <FormLabel>{t('report.date')}</FormLabel>
+                        <FormControl>
+                          {language === 'vi' ? (
+                            <Input
+                              type="text"
+                              placeholder="DD/MM/YYYY"
+                              value={toDisplay(field.value)}
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(/[^0-9]/g, '');
+                                let formatted = '';
+                                if (raw.length <= 2) formatted = raw;
+                                else if (raw.length <= 4) formatted = `${raw.slice(0, 2)}/${raw.slice(2)}`;
+                                else formatted = `${raw.slice(0, 2)}/${raw.slice(2, 4)}/${raw.slice(4, 8)}`;
+                                const iso = toIso(formatted);
+                                field.onChange(iso);
+                              }}
+                              data-testid="input-date"
+                            />
+                          ) : (
+                            <Input type="date" {...field} data-testid="input-date" />
+                          )}
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
                 />
 
                 <FormField
@@ -256,8 +290,15 @@ export default function DailyReportPage() {
                         <Input
                           type="number"
                           min="1"
-                          {...field}
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                          value={field.value ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            field.onChange(val === '' ? '' : parseInt(val) || 0);
+                          }}
+                          onBlur={(e) => {
+                            const val = parseInt(e.target.value);
+                            if (!val || val < 1) field.onChange(1);
+                          }}
                           data-testid="input-doc"
                         />
                       </FormControl>
