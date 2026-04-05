@@ -6,6 +6,8 @@ import {
   pondsTable,
   sensorReadingsTable,
   dailyReportsTable,
+  dailyReportFeedTypesTable,
+  pcrResultsTable,
   pondTransfersTable,
   harvestsTable,
   alertsTable,
@@ -16,6 +18,9 @@ import {
   treatmentTypesTable,
   supplementTypesTable,
   diagnosisTypesTable,
+  shrimpStatusesTable,
+  pcrDiseasesTable,
+  feedAdditivesTable,
   harvestSummarySettingsTable,
   auditLogsTable,
   sessionsTable,
@@ -26,6 +31,8 @@ import type {
   Pond,
   SensorReading,
   DailyReportData,
+  DailyReportFeedType,
+  PcrResult,
   PondTransfer,
   Harvest,
   Alert,
@@ -36,6 +43,9 @@ import type {
   TreatmentType,
   SupplementType,
   DiagnosisType,
+  ShrimpStatus,
+  PcrDisease,
+  FeedAdditive,
   HarvestSummarySettings,
   AuditLog,
   Treatment,
@@ -48,6 +58,7 @@ import type {
   AlertStatus,
   DiagnosisSeverity,
   UserRole,
+  PcrResultValue,
 } from "@shared/schema";
 import { IStorage } from "./storage";
 
@@ -235,11 +246,19 @@ export class DatabaseStorage implements IStorage {
       feedTypeKey: report.feedTypeKey || null,
       healthStatus: report.healthStatus,
       mortalityKg: report.mortalityKg,
+      harvestedAmountKg: report.harvestedAmountKg || 0,
       dissolvedOxygen: report.dissolvedOxygen,
       temperature: report.temperature,
       pH: report.pH,
       salinity: report.salinity || null,
       turbidity: report.turbidity || null,
+      no2MgL: report.no2MgL || null,
+      nh3MgL: report.nh3MgL || null,
+      calciumMgL: report.calciumMgL || null,
+      magnesiumMgL: report.magnesiumMgL || null,
+      potassiumMgL: report.potassiumMgL || null,
+      alkalinityMgL: report.alkalinityMgL || null,
+      waterChangePercent: report.waterChangePercent || null,
       treatments: report.treatments as unknown as Record<string, unknown>,
       supplements: report.supplements as unknown as Record<string, unknown>,
       diagnoses: report.diagnoses as unknown as Record<string, unknown>,
@@ -249,6 +268,61 @@ export class DatabaseStorage implements IStorage {
       submittedAt: new Date(report.submittedAt),
     }).returning();
     return this.mapDailyReport(newReport);
+  }
+
+  async getDailyReportFeedTypes(dailyReportId: string): Promise<DailyReportFeedType[]> {
+    const rows = await db.select().from(dailyReportFeedTypesTable)
+      .where(eq(dailyReportFeedTypesTable.dailyReportId, dailyReportId));
+    return rows.map(r => ({
+      id: r.id,
+      dailyReportId: r.dailyReportId,
+      feedTypeCode: r.feedTypeCode,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  async createDailyReportFeedTypes(dailyReportId: string, feedTypeCodes: string[]): Promise<DailyReportFeedType[]> {
+    if (feedTypeCodes.length === 0) return [];
+    const values = feedTypeCodes.map(code => ({
+      id: `drft-${randomUUID()}`,
+      dailyReportId,
+      feedTypeCode: code,
+    }));
+    const rows = await db.insert(dailyReportFeedTypesTable).values(values).returning();
+    return rows.map(r => ({
+      id: r.id,
+      dailyReportId: r.dailyReportId,
+      feedTypeCode: r.feedTypeCode,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  async getPcrResults(dailyReportId: string): Promise<PcrResult[]> {
+    const rows = await db.select().from(pcrResultsTable)
+      .where(eq(pcrResultsTable.dailyReportId, dailyReportId));
+    return rows.map(r => this.mapPcrResult(r));
+  }
+
+  async getPcrResultsByPond(pondId: string): Promise<PcrResult[]> {
+    const rows = await db.select().from(pcrResultsTable)
+      .where(eq(pcrResultsTable.pondId, pondId))
+      .orderBy(desc(pcrResultsTable.sampleDate));
+    return rows.map(r => this.mapPcrResult(r));
+  }
+
+  async createPcrResult(result: Omit<PcrResult, 'id' | 'createdAt' | 'updatedAt'>): Promise<PcrResult> {
+    const id = `pcr-${randomUUID()}`;
+    const [row] = await db.insert(pcrResultsTable).values({
+      id,
+      dailyReportId: result.dailyReportId,
+      pondId: result.pondId,
+      sampleDate: result.sampleDate,
+      diseaseCode: result.diseaseCode,
+      result: result.result,
+      labName: result.labName || null,
+      notes: result.notes || null,
+    }).returning();
+    return this.mapPcrResult(row);
   }
 
   async getPondTransfers(): Promise<PondTransfer[]> {
@@ -488,6 +562,68 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
+  // New catalog operations
+  async getShrimpStatuses(): Promise<ShrimpStatus[]> {
+    return await db.select().from(shrimpStatusesTable);
+  }
+  async createShrimpStatus(status: ShrimpStatus): Promise<ShrimpStatus> {
+    const [created] = await db.insert(shrimpStatusesTable).values(status).returning();
+    return created;
+  }
+  async updateShrimpStatus(code: string, updates: Partial<ShrimpStatus>): Promise<ShrimpStatus | undefined> {
+    const updateData: Record<string, unknown> = {};
+    if (updates.displayNameEn !== undefined) updateData.displayNameEn = updates.displayNameEn;
+    if (updates.displayNameVi !== undefined) updateData.displayNameVi = updates.displayNameVi;
+    if (updates.active !== undefined) updateData.active = updates.active;
+    const [updated] = await db.update(shrimpStatusesTable).set(updateData).where(eq(shrimpStatusesTable.code, code)).returning();
+    return updated;
+  }
+  async deleteShrimpStatus(code: string): Promise<boolean> {
+    const result = await db.delete(shrimpStatusesTable).where(eq(shrimpStatusesTable.code, code)).returning();
+    return result.length > 0;
+  }
+
+  async getPcrDiseases(): Promise<PcrDisease[]> {
+    return await db.select().from(pcrDiseasesTable);
+  }
+  async createPcrDisease(disease: PcrDisease): Promise<PcrDisease> {
+    const [created] = await db.insert(pcrDiseasesTable).values(disease).returning();
+    return created;
+  }
+  async updatePcrDisease(diseaseCode: string, updates: Partial<PcrDisease>): Promise<PcrDisease | undefined> {
+    const updateData: Record<string, unknown> = {};
+    if (updates.displayNameEn !== undefined) updateData.displayNameEn = updates.displayNameEn;
+    if (updates.displayNameVi !== undefined) updateData.displayNameVi = updates.displayNameVi;
+    if (updates.active !== undefined) updateData.active = updates.active;
+    const [updated] = await db.update(pcrDiseasesTable).set(updateData).where(eq(pcrDiseasesTable.diseaseCode, diseaseCode)).returning();
+    return updated;
+  }
+  async deletePcrDisease(diseaseCode: string): Promise<boolean> {
+    const result = await db.delete(pcrDiseasesTable).where(eq(pcrDiseasesTable.diseaseCode, diseaseCode)).returning();
+    return result.length > 0;
+  }
+
+  async getFeedAdditives(): Promise<FeedAdditive[]> {
+    return await db.select().from(feedAdditivesTable);
+  }
+  async createFeedAdditive(additive: FeedAdditive): Promise<FeedAdditive> {
+    const [created] = await db.insert(feedAdditivesTable).values(additive).returning();
+    return created;
+  }
+  async updateFeedAdditive(key: string, updates: Partial<FeedAdditive>): Promise<FeedAdditive | undefined> {
+    const updateData: Record<string, unknown> = {};
+    if (updates.nameEn !== undefined) updateData.nameEn = updates.nameEn;
+    if (updates.nameVi !== undefined) updateData.nameVi = updates.nameVi;
+    if (updates.category !== undefined) updateData.category = updates.category;
+    if (updates.description !== undefined) updateData.description = updates.description;
+    const [updated] = await db.update(feedAdditivesTable).set(updateData).where(eq(feedAdditivesTable.key, key)).returning();
+    return updated;
+  }
+  async deleteFeedAdditive(key: string): Promise<boolean> {
+    const result = await db.delete(feedAdditivesTable).where(eq(feedAdditivesTable.key, key)).returning();
+    return result.length > 0;
+  }
+
   async getHarvestSummarySettings(): Promise<HarvestSummarySettings> {
     const [settings] = await db.select().from(harvestSummarySettingsTable).limit(1);
     if (!settings) {
@@ -696,11 +832,19 @@ export class DatabaseStorage implements IStorage {
       feedTypeKey: r.feedTypeKey || undefined,
       healthStatus: r.healthStatus as HealthStatus,
       mortalityKg: r.mortalityKg,
+      harvestedAmountKg: r.harvestedAmountKg || undefined,
       dissolvedOxygen: r.dissolvedOxygen,
       temperature: r.temperature,
       pH: r.pH,
       salinity: r.salinity || undefined,
       turbidity: r.turbidity || undefined,
+      no2MgL: r.no2MgL || undefined,
+      nh3MgL: r.nh3MgL || undefined,
+      calciumMgL: r.calciumMgL || undefined,
+      magnesiumMgL: r.magnesiumMgL || undefined,
+      potassiumMgL: r.potassiumMgL || undefined,
+      alkalinityMgL: r.alkalinityMgL || undefined,
+      waterChangePercent: r.waterChangePercent || undefined,
       treatments: (r.treatments as Treatment[]) || [],
       supplements: (r.supplements as Supplement[]) || [],
       diagnoses: (r.diagnoses as ReportDiagnosis[]) || [],
@@ -708,6 +852,21 @@ export class DatabaseStorage implements IStorage {
       observations: r.observations || undefined,
       submittedBy: r.submittedBy,
       submittedAt: r.submittedAt.toISOString(),
+    };
+  }
+
+  private mapPcrResult(r: typeof pcrResultsTable.$inferSelect): PcrResult {
+    return {
+      id: r.id,
+      dailyReportId: r.dailyReportId,
+      pondId: r.pondId,
+      sampleDate: r.sampleDate,
+      diseaseCode: r.diseaseCode,
+      result: r.result as PcrResultValue,
+      labName: r.labName || undefined,
+      notes: r.notes || undefined,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
     };
   }
 

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Plus, Trash2, FileText, Check, Heart, Stethoscope, Image, Video, X } from 'lucide-react';
+import { Loader2, Plus, Trash2, FileText, Check, Heart, Stethoscope, Image, Video, X, FlaskConical, Droplets } from 'lucide-react';
 import { ObjectUploader } from '@/components/ObjectUploader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
   FormControl,
@@ -27,13 +29,22 @@ import { useLanguage } from '@/contexts/language-context';
 import { useAppData } from '@/contexts/app-data-context';
 import { useAuth } from '@/contexts/auth-context';
 import { apiRequest, queryClient, getSessionId } from '@/lib/queryClient';
-import { dailyReportSchema, type HealthStatus, type DiagnosisSeverity, type Attachment } from '@shared/schema';
+import { useQuery } from '@tanstack/react-query';
+import { dailyReportSchema, type HealthStatus, type DiagnosisSeverity, type Attachment, type PcrDisease } from '@shared/schema';
 import { z } from 'zod';
 
 const extendedReportSchema = dailyReportSchema.extend({
   feedTypeKey: z.string().optional(),
+  feedTypeCodes: z.array(z.string()).optional(),
   healthStatus: z.enum(['GOOD', 'OBSERVING', 'BAD']),
   harvestedAmountKg: z.number().optional().default(0),
+  no2MgL: z.number().optional(),
+  nh3MgL: z.number().optional(),
+  calciumMgL: z.number().optional(),
+  magnesiumMgL: z.number().optional(),
+  potassiumMgL: z.number().optional(),
+  alkalinityMgL: z.number().optional(),
+  waterChangePercent: z.number().optional(),
   treatments: z.array(z.object({
     typeKey: z.string(),
     dosage: z.number(),
@@ -51,6 +62,12 @@ const extendedReportSchema = dailyReportSchema.extend({
     severity: z.enum(['LOW', 'MEDIUM', 'HIGH']),
     notes: z.string().optional(),
   })).optional(),
+  pcrResults: z.array(z.object({
+    diseaseCode: z.string(),
+    result: z.enum(['POSITIVE', 'NEGATIVE', 'INCONCLUSIVE']),
+    labName: z.string().optional(),
+    notes: z.string().optional(),
+  })).optional(),
 });
 
 type ExtendedReportInput = z.infer<typeof extendedReportSchema>;
@@ -66,6 +83,12 @@ export default function DailyReportPage() {
 
   const accessiblePonds = ponds.filter((p) => canAccessPond(p.pondId) && p.isActive !== false);
 
+  const { data: pcrDiseases = [] } = useQuery<PcrDisease[]>({
+    queryKey: ['/api/catalogs/pcr-diseases'],
+  });
+
+  const [selectedFeedCodes, setSelectedFeedCodes] = useState<string[]>([]);
+
   const form = useForm<ExtendedReportInput>({
     resolver: zodResolver(extendedReportSchema),
     defaultValues: {
@@ -77,6 +100,7 @@ export default function DailyReportPage() {
       foodAmount: 0,
       numberOfFeed: 4,
       feedTypeKey: '',
+      feedTypeCodes: [],
       healthStatus: 'GOOD',
       mortalityKg: 0,
       harvestedAmountKg: 0,
@@ -85,6 +109,13 @@ export default function DailyReportPage() {
       pH: 8,
       salinity: undefined,
       turbidity: undefined,
+      no2MgL: undefined,
+      nh3MgL: undefined,
+      calciumMgL: undefined,
+      magnesiumMgL: undefined,
+      potassiumMgL: undefined,
+      alkalinityMgL: undefined,
+      waterChangePercent: undefined,
       observations: '',
       treatments: [
         { typeKey: 'lime', dosage: 0, unit: 'ppm', notes: '' },
@@ -97,6 +128,7 @@ export default function DailyReportPage() {
         { typeKey: 'balangut', dosage: 0, unit: 'g/kg', notes: '' },
       ],
       diagnoses: [],
+      pcrResults: [],
     },
   });
 
@@ -115,11 +147,17 @@ export default function DailyReportPage() {
     name: 'diagnoses',
   });
 
+  const { fields: pcrFields, append: appendPcr, remove: removePcr } = useFieldArray({
+    control: form.control,
+    name: 'pcrResults',
+  });
+
   const onSubmit = async (data: ExtendedReportInput) => {
     setIsLoading(true);
     try {
       const reportData = {
         ...data,
+        feedTypeCodes: selectedFeedCodes,
         attachments: attachments.map(a => ({ name: a.name, url: a.url, type: a.type })),
       };
       await apiRequest('POST', '/api/reports', reportData);
@@ -136,6 +174,7 @@ export default function DailyReportPage() {
       setTimeout(() => {
         form.reset();
         setAttachments([]);
+        setSelectedFeedCodes([]);
         setIsSuccess(false);
       }, 2000);
     } catch (error: any) {
@@ -450,72 +489,101 @@ export default function DailyReportPage() {
               <CardHeader>
                 <CardTitle>{language === 'en' ? 'Feed Information' : 'Thông tin thức ăn'}</CardTitle>
               </CardHeader>
-              <CardContent className="grid sm:grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="feedTypeKey"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{language === 'en' ? 'Feed Type' : 'Loại thức ăn'}</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+              <CardContent className="space-y-4">
+                <div className="grid sm:grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="feedTypeKey"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{language === 'en' ? 'Primary Feed Type' : 'Loại thức ăn chính'}</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-feed-type">
+                              <SelectValue placeholder={language === 'en' ? 'Select feed type' : 'Chọn loại thức ăn'} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {feedTypes.map((type) => (
+                              <SelectItem key={type.key} value={type.key}>
+                                {language === 'en' ? type.nameEn : type.nameVi} ({type.protein}% protein)
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="foodAmount"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{language === 'en' ? 'Feed Amount (kg)' : 'Lượng thức ăn (kg)'}</FormLabel>
                         <FormControl>
-                          <SelectTrigger data-testid="select-feed-type">
-                            <SelectValue placeholder={language === 'en' ? 'Select feed type' : 'Chọn loại thức ăn'} />
-                          </SelectTrigger>
+                          <Input
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            {...field}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-feed"
+                          />
                         </FormControl>
-                        <SelectContent>
-                          {feedTypes.map((type) => (
-                            <SelectItem key={type.key} value={type.key}>
-                              {language === 'en' ? type.nameEn : type.nameVi} ({type.protein}% protein)
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="foodAmount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{language === 'en' ? 'Feed Amount (kg)' : 'Lượng thức ăn (kg)'}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-feed"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="numberOfFeed"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{language === 'en' ? 'Number of Feeds' : 'Số lần cho ăn'}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="1"
+                            {...field}
+                            onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                            data-testid="input-num-feeds"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
-                <FormField
-                  control={form.control}
-                  name="numberOfFeed"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{language === 'en' ? 'Number of Feeds' : 'Số lần cho ăn'}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="1"
-                          {...field}
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
-                          data-testid="input-num-feeds"
+                <div>
+                  <FormLabel className="mb-2 block">{language === 'en' ? 'Feed Types Used' : 'Các loại thức ăn sử dụng'}</FormLabel>
+                  <div className="flex flex-wrap gap-3">
+                    {feedTypes.map((type) => (
+                      <label key={type.key} className="flex items-center gap-2 cursor-pointer" data-testid={`checkbox-feed-${type.key}`}>
+                        <Checkbox
+                          checked={selectedFeedCodes.includes(type.key)}
+                          onCheckedChange={(checked) => {
+                            setSelectedFeedCodes(prev =>
+                              checked ? [...prev, type.key] : prev.filter(c => c !== type.key)
+                            );
+                          }}
                         />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                        <span className="text-sm">{language === 'en' ? type.nameEn : type.nameVi}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {selectedFeedCodes.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {selectedFeedCodes.map(code => {
+                        const ft = feedTypes.find(f => f.key === code);
+                        return <Badge key={code} variant="secondary">{ft ? (language === 'en' ? ft.nameEn : ft.nameVi) : code}</Badge>;
+                      })}
+                    </div>
                   )}
-                />
+                </div>
               </CardContent>
             </Card>
 
@@ -1007,6 +1075,161 @@ export default function DailyReportPage() {
                     </FormItem>
                   )}
                 />
+
+                <FormField
+                  control={form.control}
+                  name="no2MgL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>NO₂ (mg/L)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-no2"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="nh3MgL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>NH₃ (mg/L)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-nh3"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="calciumMgL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Calcium (mg/L)' : 'Canxi (mg/L)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-calcium"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="magnesiumMgL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Magnesium (mg/L)' : 'Magiê (mg/L)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-magnesium"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="potassiumMgL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Potassium (mg/L)' : 'Kali (mg/L)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-potassium"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="alkalinityMgL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Alkalinity (mg/L)' : 'Độ kiềm (mg/L)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-alkalinity"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="waterChangePercent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{language === 'en' ? 'Water Change (%)' : 'Thay nước (%)'}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          max="100"
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
+                          data-testid="input-water-change"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 
@@ -1110,6 +1333,130 @@ export default function DailyReportPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => removeDiagnosis(index)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* PCR Results */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <FlaskConical className="h-5 w-5" />
+                    {language === 'en' ? 'PCR Test Results' : 'Kết quả xét nghiệm PCR'}
+                  </CardTitle>
+                  <CardDescription>
+                    {language === 'en' ? 'Record PCR lab test results for disease screening' : 'Ghi nhận kết quả xét nghiệm PCR sàng lọc bệnh'}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendPcr({ diseaseCode: '', result: 'NEGATIVE', labName: '', notes: '' })}
+                  data-testid="button-add-pcr"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  {language === 'en' ? 'Add PCR' : 'Thêm PCR'}
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {pcrFields.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    {language === 'en' ? 'No PCR tests recorded' : 'Chưa có xét nghiệm PCR'}
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {pcrFields.map((field, index) => (
+                      <div key={field.id} className="grid sm:grid-cols-5 gap-4 p-4 border rounded-lg">
+                        <FormField
+                          control={form.control}
+                          name={`pcrResults.${index}.diseaseCode`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Disease' : 'Bệnh'}</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid={`select-pcr-disease-${index}`}>
+                                    <SelectValue placeholder={language === 'en' ? 'Select disease' : 'Chọn bệnh'} />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {pcrDiseases.filter(d => d.active).map((disease) => (
+                                    <SelectItem key={disease.diseaseCode} value={disease.diseaseCode}>
+                                      {language === 'en' ? disease.displayNameEn : disease.displayNameVi}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`pcrResults.${index}.result`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Result' : 'Kết quả'}</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid={`select-pcr-result-${index}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="NEGATIVE">
+                                    <span className="text-green-600">{language === 'en' ? 'Negative' : 'Âm tính'}</span>
+                                  </SelectItem>
+                                  <SelectItem value="POSITIVE">
+                                    <span className="text-red-600">{language === 'en' ? 'Positive' : 'Dương tính'}</span>
+                                  </SelectItem>
+                                  <SelectItem value="INCONCLUSIVE">
+                                    <span className="text-yellow-600">{language === 'en' ? 'Inconclusive' : 'Chưa xác định'}</span>
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`pcrResults.${index}.labName`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Lab Name' : 'Tên phòng lab'}</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder={language === 'en' ? 'Lab name' : 'Tên phòng lab'} />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name={`pcrResults.${index}.notes`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder={language === 'en' ? 'CT value, notes...' : 'Giá trị CT, ghi chú...'} />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                        <div className="flex items-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removePcr(index)}
                             className="text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />

@@ -40,9 +40,9 @@ import { useAuth } from '@/contexts/auth-context';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import type { HarvestSummarySettings, ShrimpType, FeedType, TreatmentType, SupplementType, DiagnosisType } from '@shared/schema';
+import type { HarvestSummarySettings, ShrimpType, FeedType, TreatmentType, SupplementType, DiagnosisType, ShrimpStatus, PcrDisease, FeedAdditive } from '@shared/schema';
 
-type CatalogTab = 'shrimp' | 'feed' | 'treatment' | 'supplement' | 'diagnosis' | 'harvest-summary';
+type CatalogTab = 'shrimp' | 'feed' | 'treatment' | 'supplement' | 'diagnosis' | 'shrimp-status' | 'pcr-disease' | 'feed-additive' | 'harvest-summary';
 
 const TAB_TO_API: Record<string, string> = {
   shrimp: '/api/catalogs/shrimp-types',
@@ -50,6 +50,9 @@ const TAB_TO_API: Record<string, string> = {
   treatment: '/api/catalogs/treatment-types',
   supplement: '/api/catalogs/supplement-types',
   diagnosis: '/api/catalogs/diagnosis-types',
+  'shrimp-status': '/api/catalogs/shrimp-statuses',
+  'pcr-disease': '/api/catalogs/pcr-diseases',
+  'feed-additive': '/api/catalogs/feed-additives',
 };
 
 interface FormState {
@@ -74,6 +77,18 @@ export default function CatalogsPage() {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<{ key: string; tab: CatalogTab } | null>(null);
+
+  const { data: shrimpStatusesData = [] } = useQuery<ShrimpStatus[]>({
+    queryKey: ['/api/catalogs/shrimp-statuses'],
+  });
+
+  const { data: pcrDiseasesData = [] } = useQuery<PcrDisease[]>({
+    queryKey: ['/api/catalogs/pcr-diseases'],
+  });
+
+  const { data: feedAdditivesData = [] } = useQuery<FeedAdditive[]>({
+    queryKey: ['/api/catalogs/feed-additives'],
+  });
 
   const { data: harvestSettings, isLoading: isLoadingSettings } = useQuery<HarvestSummarySettings>({
     queryKey: ['/api/catalogs/harvest-summary-settings'],
@@ -164,17 +179,32 @@ export default function CatalogsPage() {
     setIsModalOpen(true);
   };
 
-  const handleEdit = (item: ShrimpType | FeedType | TreatmentType | SupplementType | DiagnosisType) => {
-    setEditingKey(item.key);
-    setForm({
-      key: item.key,
-      nameEn: item.nameEn,
-      nameVi: item.nameVi,
-      description: item.description || '',
-      protein: 'protein' in item ? String(item.protein) : '',
-      category: 'category' in item ? item.category : '',
-      symptoms: 'symptoms' in item ? item.symptoms : '',
-    });
+  const handleEdit = (item: ShrimpType | FeedType | TreatmentType | SupplementType | DiagnosisType | ShrimpStatus | PcrDisease | FeedAdditive) => {
+    if (activeTab === 'shrimp-status') {
+      const s = item as ShrimpStatus;
+      setEditingKey(s.code);
+      setForm({ key: s.code, nameEn: s.displayNameEn, nameVi: s.displayNameVi, description: '', protein: '', category: '', symptoms: '' });
+    } else if (activeTab === 'pcr-disease') {
+      const d = item as PcrDisease;
+      setEditingKey(d.diseaseCode);
+      setForm({ key: d.diseaseCode, nameEn: d.displayNameEn, nameVi: d.displayNameVi, description: '', protein: '', category: '', symptoms: '' });
+    } else if (activeTab === 'feed-additive') {
+      const a = item as FeedAdditive;
+      setEditingKey(a.key);
+      setForm({ key: a.key, nameEn: a.nameEn, nameVi: a.nameVi, description: a.description || '', protein: '', category: a.category || '', symptoms: '' });
+    } else {
+      const std = item as ShrimpType | FeedType | TreatmentType | SupplementType | DiagnosisType;
+      setEditingKey(std.key);
+      setForm({
+        key: std.key,
+        nameEn: std.nameEn,
+        nameVi: std.nameVi,
+        description: std.description || '',
+        protein: 'protein' in std ? String(std.protein) : '',
+        category: 'category' in std ? std.category : '',
+        symptoms: 'symptoms' in std ? std.symptoms : '',
+      });
+    }
     setIsModalOpen(true);
   };
 
@@ -184,19 +214,28 @@ export default function CatalogsPage() {
       return;
     }
 
-    let data: Record<string, unknown> = {
-      key: form.key.trim().toLowerCase().replace(/\s+/g, '_'),
-      nameEn: form.nameEn.trim(),
-      nameVi: form.nameVi.trim(),
-      description: form.description.trim(),
-    };
+    let data: Record<string, unknown> = {};
 
-    if (activeTab === 'feed') {
-      data.protein = parseInt(form.protein) || 0;
-    } else if (activeTab === 'treatment' || activeTab === 'supplement') {
-      data.category = form.category.trim();
-    } else if (activeTab === 'diagnosis') {
-      data.symptoms = form.symptoms.trim();
+    if (activeTab === 'shrimp-status') {
+      data = { code: form.key.trim().toUpperCase(), displayNameEn: form.nameEn.trim(), displayNameVi: form.nameVi.trim() };
+    } else if (activeTab === 'pcr-disease') {
+      data = { diseaseCode: form.key.trim().toUpperCase(), displayNameEn: form.nameEn.trim(), displayNameVi: form.nameVi.trim() };
+    } else if (activeTab === 'feed-additive') {
+      data = { key: form.key.trim().toUpperCase(), nameEn: form.nameEn.trim(), nameVi: form.nameVi.trim(), category: form.category.trim(), description: form.description.trim() };
+    } else {
+      data = {
+        key: form.key.trim().toLowerCase().replace(/\s+/g, '_'),
+        nameEn: form.nameEn.trim(),
+        nameVi: form.nameVi.trim(),
+        description: form.description.trim(),
+      };
+      if (activeTab === 'feed') {
+        data.protein = parseInt(form.protein) || 0;
+      } else if (activeTab === 'treatment' || activeTab === 'supplement') {
+        data.category = form.category.trim();
+      } else if (activeTab === 'diagnosis') {
+        data.symptoms = form.symptoms.trim();
+      }
     }
 
     if (editingKey) {
@@ -280,26 +319,37 @@ export default function CatalogsPage() {
       <Card>
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as CatalogTab)}>
           <CardHeader className="border-b pb-0">
-            <TabsList className="grid grid-cols-6 w-full max-w-3xl">
-              <TabsTrigger value="shrimp" data-testid="tab-shrimp">
-                {language === 'en' ? 'Shrimp Types' : 'Loại tôm'}
-              </TabsTrigger>
-              <TabsTrigger value="feed" data-testid="tab-feed">
-                {language === 'en' ? 'Feed Types' : 'Thức ăn'}
-              </TabsTrigger>
-              <TabsTrigger value="treatment" data-testid="tab-treatment">
-                {language === 'en' ? 'Treatments' : 'Điều trị'}
-              </TabsTrigger>
-              <TabsTrigger value="supplement" data-testid="tab-supplement">
-                {language === 'en' ? 'Supplements' : 'Bổ sung'}
-              </TabsTrigger>
-              <TabsTrigger value="diagnosis" data-testid="tab-diagnosis">
-                {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
-              </TabsTrigger>
-              <TabsTrigger value="harvest-summary" data-testid="tab-harvest-summary">
-                {language === 'en' ? 'Harvest Summary' : 'Tóm tắt thu hoạch'}
-              </TabsTrigger>
-            </TabsList>
+            <div className="overflow-x-auto">
+              <TabsList className="flex w-max gap-1">
+                <TabsTrigger value="shrimp" data-testid="tab-shrimp">
+                  {language === 'en' ? 'Shrimp Types' : 'Loại tôm'}
+                </TabsTrigger>
+                <TabsTrigger value="feed" data-testid="tab-feed">
+                  {language === 'en' ? 'Feed Types' : 'Thức ăn'}
+                </TabsTrigger>
+                <TabsTrigger value="treatment" data-testid="tab-treatment">
+                  {language === 'en' ? 'Treatments' : 'Điều trị'}
+                </TabsTrigger>
+                <TabsTrigger value="supplement" data-testid="tab-supplement">
+                  {language === 'en' ? 'Supplements' : 'Bổ sung'}
+                </TabsTrigger>
+                <TabsTrigger value="diagnosis" data-testid="tab-diagnosis">
+                  {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+                </TabsTrigger>
+                <TabsTrigger value="shrimp-status" data-testid="tab-shrimp-status">
+                  {language === 'en' ? 'Shrimp Status' : 'Trạng thái tôm'}
+                </TabsTrigger>
+                <TabsTrigger value="pcr-disease" data-testid="tab-pcr-disease">
+                  {language === 'en' ? 'PCR Diseases' : 'Bệnh PCR'}
+                </TabsTrigger>
+                <TabsTrigger value="feed-additive" data-testid="tab-feed-additive">
+                  {language === 'en' ? 'Feed Additives' : 'Phụ gia thức ăn'}
+                </TabsTrigger>
+                <TabsTrigger value="harvest-summary" data-testid="tab-harvest-summary">
+                  {language === 'en' ? 'Harvest Summary' : 'Tóm tắt thu hoạch'}
+                </TabsTrigger>
+              </TabsList>
+            </div>
           </CardHeader>
 
           <CardContent className="pt-6">
@@ -320,6 +370,137 @@ export default function CatalogsPage() {
             {renderTable('diagnosis', diagnosisTypes, 'Diagnosis Types', 'Loại chẩn đoán', [
               { headerEn: 'Symptoms', headerVi: 'Triệu chứng', render: (item: DiagnosisType) => <span className="text-muted-foreground text-sm">{item.symptoms}</span> },
             ])}
+
+            <TabsContent value="shrimp-status" className="mt-0">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-medium">{language === 'en' ? 'Shrimp Statuses' : 'Trạng thái tôm'} ({shrimpStatusesData.length})</h3>
+                <Button size="sm" onClick={handleAdd} data-testid="button-add-shrimp-status">
+                  <Plus className="h-4 w-4 mr-2" />
+                  {language === 'en' ? 'Add Status' : 'Thêm trạng thái'}
+                </Button>
+              </div>
+              <div className="border rounded-lg">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{language === 'en' ? 'Code' : 'Mã'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Active' : 'Hoạt động'}</TableHead>
+                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {shrimpStatusesData.map((item) => (
+                      <TableRow key={item.code} data-testid={`row-shrimp-status-${item.code}`}>
+                        <TableCell><Badge variant="outline">{item.code}</Badge></TableCell>
+                        <TableCell>{item.displayNameEn}</TableCell>
+                        <TableCell>{item.displayNameVi}</TableCell>
+                        <TableCell><Badge variant={item.active ? 'default' : 'secondary'}>{item.active ? (language === 'en' ? 'Yes' : 'Có') : (language === 'en' ? 'No' : 'Không')}</Badge></TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-status-${item.code}`}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteTarget({ key: item.code, tab: 'shrimp-status' })} data-testid={`button-delete-status-${item.code}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="pcr-disease" className="mt-0">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-medium">{language === 'en' ? 'PCR Diseases' : 'Bệnh PCR'} ({pcrDiseasesData.length})</h3>
+                <Button size="sm" onClick={handleAdd} data-testid="button-add-pcr-disease">
+                  <Plus className="h-4 w-4 mr-2" />
+                  {language === 'en' ? 'Add Disease' : 'Thêm bệnh'}
+                </Button>
+              </div>
+              <div className="border rounded-lg">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{language === 'en' ? 'Disease Code' : 'Mã bệnh'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Active' : 'Hoạt động'}</TableHead>
+                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pcrDiseasesData.map((item) => (
+                      <TableRow key={item.diseaseCode} data-testid={`row-pcr-disease-${item.diseaseCode}`}>
+                        <TableCell><Badge variant="outline">{item.diseaseCode}</Badge></TableCell>
+                        <TableCell>{item.displayNameEn}</TableCell>
+                        <TableCell>{item.displayNameVi}</TableCell>
+                        <TableCell><Badge variant={item.active ? 'default' : 'secondary'}>{item.active ? (language === 'en' ? 'Yes' : 'Có') : (language === 'en' ? 'No' : 'Không')}</Badge></TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-pcr-${item.diseaseCode}`}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteTarget({ key: item.diseaseCode, tab: 'pcr-disease' })} data-testid={`button-delete-pcr-${item.diseaseCode}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="feed-additive" className="mt-0">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-medium">{language === 'en' ? 'Feed Additives' : 'Phụ gia thức ăn'} ({feedAdditivesData.length})</h3>
+                <Button size="sm" onClick={handleAdd} data-testid="button-add-feed-additive">
+                  <Plus className="h-4 w-4 mr-2" />
+                  {language === 'en' ? 'Add Additive' : 'Thêm phụ gia'}
+                </Button>
+              </div>
+              <div className="border rounded-lg">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Key</TableHead>
+                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Category' : 'Danh mục'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
+                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {feedAdditivesData.map((item) => (
+                      <TableRow key={item.key} data-testid={`row-feed-additive-${item.key}`}>
+                        <TableCell><Badge variant="outline">{item.key}</Badge></TableCell>
+                        <TableCell>{item.nameEn}</TableCell>
+                        <TableCell>{item.nameVi}</TableCell>
+                        <TableCell><Badge>{item.category}</Badge></TableCell>
+                        <TableCell className="text-muted-foreground">{item.description}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-additive-${item.key}`}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteTarget({ key: item.key, tab: 'feed-additive' })} data-testid={`button-delete-additive-${item.key}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
 
             <TabsContent value="harvest-summary" className="mt-0">
               <div className="flex justify-between items-center mb-4">
@@ -494,7 +675,7 @@ export default function CatalogsPage() {
               </div>
             )}
 
-            {(activeTab === 'treatment' || activeTab === 'supplement') && (
+            {(activeTab === 'treatment' || activeTab === 'supplement' || activeTab === 'feed-additive') && (
               <div className="space-y-2">
                 <Label>{language === 'en' ? 'Category' : 'Danh mục'}</Label>
                 <Input

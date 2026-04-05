@@ -1,0 +1,406 @@
+1) Updated canonical schema v1.1
+1.1 Canonical design principles
+Daily report is the operational source of truth
+one pond
+one day
+one normalized record
+Harvest is a derived operational view
+sourced from daily reports
+can later have richer workflow/event fields if needed
+PCR is a dedicated child structure
+not mixed with generic diagnosis
+Catalog-driven enums
+shrimp status
+PCR diseases
+feed types
+treatment products
+feed additives
+1.2 Canonical daily report schema v1.1
+{
+  "schema_name": "daily_report",
+  "schema_version": "1.1.0",
+
+  "report_id": "string",
+  "farm_id": "string",
+  "pond_id": "string",
+  "report_date": "YYYY-MM-DD",
+  "doc": 0,
+
+  "source_metadata": {
+    "source_batch": "string",
+    "source_file": "string",
+    "source_sheet": "string"
+  },
+
+  "stocking": {
+    "stocking_date": "YYYY-MM-DD",
+    "shrimp_stocked_count": 0
+  },
+
+  "feeding": {
+    "total_feed_kg": 0,
+    "number_of_feedings": 0,
+    "feed_sessions": [
+      {
+        "session_code": "CU_1",
+        "session_label": {
+          "vi": "Cữ 1",
+          "en": "Feeding 1"
+        },
+        "feed_kg": 0
+      }
+    ],
+    "feed_types": [
+      {
+        "feed_code": "NO_0",
+        "display_name": {
+          "vi": "No.0",
+          "en": "No.0"
+        }
+      }
+    ]
+  },
+
+  "shrimp_health": {
+    "status_code": "GOOD",
+    "size_g": 0,
+    "adg_g_per_day": 0
+  },
+
+  "environment": {
+    "no2_mg_l": null,
+    "nh3_mg_l": null,
+    "ph": null,
+    "salinity_ppt": null,
+    "calcium_mg_l": null,
+    "magnesium_mg_l": null,
+    "potassium_mg_l": null,
+    "alkalinity_mg_l": null,
+
+    "dissolved_oxygen_mg_l": null,
+    "temperature_c": null,
+    "turbidity_ntu": null
+  },
+
+  "water_management": {
+    "water_change_percent": null
+  },
+
+  "treatments": [
+    {
+      "product_code": "TIPTOPP_POND",
+      "product_name": {
+        "vi": "Tiptopp Pond",
+        "en": "Tiptopp Pond"
+      },
+      "amount": 0,
+      "unit": "g",
+      "application_scope": "POND",
+      "catalog_ref_id": "string"
+    }
+  ],
+
+  "feed_additives": [
+    {
+      "product_code": "VITAMIN",
+      "product_name": {
+        "vi": "Vitamin",
+        "en": "Vitamin"
+      },
+      "amount_per_kg": 0,
+      "unit_per_kg": "g/kg",
+      "catalog_ref_id": "string"
+    }
+  ],
+
+  "harvest": {
+    "yield_kg": 0,
+    "is_harvest_day": false
+  },
+
+  "notes": {
+    "general_note": ""
+  },
+
+  "attachments": [
+    {
+      "media_type": "photo",
+      "file_name": "",
+      "file_url": "",
+      "pond_id": "",
+      "report_date": "YYYY-MM-DD",
+      "tags": []
+    }
+  ],
+
+  "ingestion_metadata": {
+    "raw_row_hash": "",
+    "parse_confidence": 1.0,
+    "review_status": "PENDING",
+    "review_notes": ""
+  }
+}
+1.3 Canonical PCR child schema v1.1
+
+This reflects your latest PCR clarification:
+Positive with disease A / Negative with disease A, and there may be a list of diseases.
+
+{
+  "schema_name": "pcr_result",
+  "schema_version": "1.1.0",
+
+  "pcr_result_id": "string",
+  "daily_report_id": "string",
+  "pond_id": "string",
+  "sample_date": "YYYY-MM-DD",
+
+  "disease_code": "EHP",
+  "disease_name": {
+    "vi": "EHP",
+    "en": "EHP"
+  },
+
+  "result": "POSITIVE",
+  "lab_name": null,
+  "notes": null
+}
+Allowed result values
+POSITIVE
+NEGATIVE
+1.4 Canonical harvest view schema
+
+This is derived from daily report, not a second conflicting truth.
+
+{
+  "schema_name": "harvest_view",
+  "schema_version": "1.1.0",
+
+  "pond_id": "string",
+  "report_date": "YYYY-MM-DD",
+  "doc": 0,
+  "yield_kg": 0,
+  "is_harvest_day": true
+}
+1.5 Required catalogs
+A. Shrimp Status Catalog
+{
+  "code": "GOOD",
+  "display_name": {
+    "vi": "Tốt",
+    "en": "Good"
+  },
+  "active": true
+}
+
+Recommended starter values:
+
+GOOD
+WARNING
+BAD
+STRESSED
+SICK
+UNKNOWN
+B. PCR Disease Catalog
+{
+  "disease_code": "EHP",
+  "display_name": {
+    "vi": "EHP",
+    "en": "EHP"
+  },
+  "active": true
+}
+C. Feed Type Catalog
+
+Examples:
+
+NO_0
+NO_1
+NO_2
+D. Treatment Product Catalog
+
+Examples:
+
+TIPTOPP_POND
+PSB
+VOI
+KALI
+MG
+CANXI
+VI_SINH
+E. Feed Additive Catalog
+
+Examples:
+
+VITAMIN
+KHOANG
+BALANGUT
+PSB
+2) Updated app schema change list for Replit
+
+Below is the exact change list to hand to Replit.
+
+2.1 Daily reports table changes
+Keep existing if already present
+pond_id
+date
+doc
+size_g
+adg_g_per_day
+food_amount
+number_of_feed
+health_status
+attachments
+observations
+harvested_amount_kg
+Add / rename / expand fields
+Add:
+no2_mg_l
+nh3_mg_l
+calcium_mg_l
+magnesium_mg_l
+potassium_mg_l
+alkalinity_mg_l
+water_change_percent
+Keep as optional:
+dissolved_oxygen
+temperature
+turbidity
+Rename for clarity if desired:
+food_amount → total_feed_kg
+number_of_feed → number_of_feedings
+harvested_amount_kg can stay if already used
+Change feed_type_key
+current app supports only a single feed type
+this should become either:
+feed_types jsonb
+or child table daily_report_feed_types
+
+Recommendation: child table is cleaner.
+
+2.2 New child table for feed types
+daily_report_feed_types
+
+Fields:
+
+id
+daily_report_id
+feed_type_code
+created_at
+
+Why:
+
+your source data clearly supports multiple feed types per day
+2.3 Optional child table for feed sessions
+
+If you want to preserve Cữ 1..6 detail:
+
+daily_report_feed_sessions
+
+Fields:
+
+id
+daily_report_id
+session_code
+feed_kg
+
+If you want MVP simplicity, keep only:
+
+number_of_feedings
+total_feed_kg
+
+and defer detailed sessions.
+
+2.4 Dedicated PCR child table
+pcr_results
+
+Fields:
+
+id
+daily_report_id
+pond_id
+sample_date
+disease_code
+result
+lab_name
+notes
+created_at
+updated_at
+New catalog table
+pcr_diseases
+
+Fields:
+
+disease_code
+display_name_vi
+display_name_en
+active
+2.5 Catalog changes
+Add / confirm these catalog tables
+shrimp_statuses
+feed_types
+treatment_products
+feed_additives
+pcr_diseases
+
+Each should support bilingual labels:
+
+display_name_vi
+display_name_en
+2.6 Treatments and feed additives
+
+If current app already stores:
+
+treatments jsonb
+supplements jsonb
+
+That is acceptable for MVP.
+
+But standardize the payload shape.
+
+Treatments payload shape
+[
+  {
+    "product_code": "PSB",
+    "amount": 120,
+    "unit": "l"
+  }
+]
+Feed additives payload shape
+[
+  {
+    "product_code": "VITAMIN",
+    "amount_per_kg": 10,
+    "unit_per_kg": "g/kg"
+  }
+]
+2.7 Harvest rule in app
+
+Keep:
+
+daily_reports.harvested_amount_kg
+
+And let Harvest page/table show:
+
+rows where harvested_amount_kg > 0
+
+If you later need richer harvest workflow, keep separate harvests table as extended event model.
+
+But:
+
+daily report remains source of truth for yield ingestion
+2.8 API / DTO / validation updates
+
+Replit should update:
+
+Create daily report DTO
+Update daily report DTO
+Import DTO
+PCR create/update DTO
+Catalog DTOs for bilingual labels
+
+Validation must enforce:
+
+valid enums
+valid date format
+valid units
+multi-feed normalization

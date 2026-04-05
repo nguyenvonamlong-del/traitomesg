@@ -52,6 +52,13 @@ export const dailyReportsTable = pgTable("daily_reports", {
   pH: real("ph").notNull(),
   salinity: real("salinity"),
   turbidity: real("turbidity"),
+  no2MgL: real("no2_mg_l"),
+  nh3MgL: real("nh3_mg_l"),
+  calciumMgL: real("calcium_mg_l"),
+  magnesiumMgL: real("magnesium_mg_l"),
+  potassiumMgL: real("potassium_mg_l"),
+  alkalinityMgL: real("alkalinity_mg_l"),
+  waterChangePercent: real("water_change_percent"),
   treatments: jsonb("treatments").notNull().default([]),
   supplements: jsonb("supplements").notNull().default([]),
   diagnoses: jsonb("diagnoses").notNull().default([]),
@@ -59,6 +66,26 @@ export const dailyReportsTable = pgTable("daily_reports", {
   observations: text("observations"),
   submittedBy: varchar("submitted_by", { length: 50 }).notNull(),
   submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+});
+
+export const dailyReportFeedTypesTable = pgTable("daily_report_feed_types", {
+  id: varchar("id", { length: 100 }).primaryKey(),
+  dailyReportId: varchar("daily_report_id", { length: 100 }).notNull(),
+  feedTypeCode: varchar("feed_type_code", { length: 50 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const pcrResultsTable = pgTable("pcr_results", {
+  id: varchar("id", { length: 100 }).primaryKey(),
+  dailyReportId: varchar("daily_report_id", { length: 100 }).notNull(),
+  pondId: varchar("pond_id", { length: 10 }).notNull(),
+  sampleDate: varchar("sample_date", { length: 10 }).notNull(),
+  diseaseCode: varchar("disease_code", { length: 50 }).notNull(),
+  result: varchar("result", { length: 20 }).notNull(),
+  labName: varchar("lab_name", { length: 100 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const pondTransfersTable = pgTable("pond_transfers", {
@@ -75,29 +102,24 @@ export const pondTransfersTable = pgTable("pond_transfers", {
 export const harvestsTable = pgTable("harvests", {
   id: varchar("id", { length: 100 }).primaryKey(),
   pondId: varchar("pond_id", { length: 10 }).notNull(),
-  harvestType: varchar("harvest_type", { length: 20 }).notNull(), // PARTIAL or COMPLETE
+  harvestType: varchar("harvest_type", { length: 20 }).notNull(),
   methodType: varchar("method_type", { length: 50 }).notNull(),
   amountKg: real("amount_kg").notNull(),
   mortalityKg: real("mortality_kg").notNull().default(0),
   notes: text("notes"),
   harvestedBy: varchar("harvested_by", { length: 50 }).notNull(),
   harvestedAt: timestamp("harvested_at").notNull().defaultNow(),
-  // New fields for date range tracking
   startDate: varchar("start_date", { length: 10 }),
   endDate: varchar("end_date", { length: 10 }),
-  dateRangeType: varchar("date_range_type", { length: 30 }).default('SINCE_LAST_HARVEST'), // SINCE_LAST_HARVEST, PAST_90_DAYS, PAST_30_DAYS, CUSTOM
-  // Aggregated data for the harvest period
+  dateRangeType: varchar("date_range_type", { length: 30 }).default('SINCE_LAST_HARVEST'),
   totalFeedKg: real("total_feed_kg").default(0),
   totalMortalityKg: real("total_mortality_kg").default(0),
   biomassKg: real("biomass_kg").default(0),
   shrimpTypeKey: varchar("shrimp_type_key", { length: 50 }),
-  // Water quality at harvest
   dissolvedOxygen: real("dissolved_oxygen"),
   temperature: real("temperature"),
   pH: real("ph"),
-  // Media for summary (photo/video URLs from the period)
   mediaUrls: jsonb("media_urls").default([]),
-  // Public access
   publicId: varchar("public_id", { length: 100 }),
 });
 
@@ -175,6 +197,28 @@ export const diagnosisTypesTable = pgTable("diagnosis_types", {
   description: text("description").notNull(),
 });
 
+export const shrimpStatusesTable = pgTable("shrimp_statuses", {
+  code: varchar("code", { length: 30 }).primaryKey(),
+  displayNameEn: varchar("display_name_en", { length: 100 }).notNull(),
+  displayNameVi: varchar("display_name_vi", { length: 100 }).notNull(),
+  active: boolean("active").notNull().default(true),
+});
+
+export const pcrDiseasesTable = pgTable("pcr_diseases", {
+  diseaseCode: varchar("disease_code", { length: 50 }).primaryKey(),
+  displayNameEn: varchar("display_name_en", { length: 100 }).notNull(),
+  displayNameVi: varchar("display_name_vi", { length: 100 }).notNull(),
+  active: boolean("active").notNull().default(true),
+});
+
+export const feedAdditivesTable = pgTable("feed_additives", {
+  key: varchar("key", { length: 50 }).primaryKey(),
+  nameEn: varchar("name_en", { length: 100 }).notNull(),
+  nameVi: varchar("name_vi", { length: 100 }).notNull(),
+  category: varchar("category", { length: 50 }).notNull(),
+  description: text("description").notNull(),
+});
+
 export const harvestSummarySettingsTable = pgTable("harvest_summary_settings", {
   id: varchar("id", { length: 50 }).primaryKey().default('default'),
   maxPhotos: integer("max_photos").notNull().default(5),
@@ -226,6 +270,9 @@ export type AlertStatus = 'OPEN' | 'INVESTIGATING' | 'IN_PROGRESS' | 'RESOLVED';
 
 // Diagnosis severity
 export type DiagnosisSeverity = 'LOW' | 'MEDIUM' | 'HIGH';
+
+// PCR result values
+export type PcrResultValue = 'POSITIVE' | 'NEGATIVE';
 
 // User interface
 export interface User {
@@ -281,11 +328,19 @@ export interface DailyReportData {
   feedTypeKey?: string;
   healthStatus: HealthStatus;
   mortalityKg: number;
+  harvestedAmountKg?: number;
   dissolvedOxygen: number;
   temperature: number;
   pH: number;
   salinity?: number;
   turbidity?: number;
+  no2MgL?: number;
+  nh3MgL?: number;
+  calciumMgL?: number;
+  magnesiumMgL?: number;
+  potassiumMgL?: number;
+  alkalinityMgL?: number;
+  waterChangePercent?: number;
   treatments: Treatment[];
   supplements: Supplement[];
   diagnoses: ReportDiagnosis[];
@@ -293,6 +348,30 @@ export interface DailyReportData {
   observations?: string;
   submittedBy: string;
   submittedAt: string;
+  feedTypes?: DailyReportFeedType[];
+  pcrResults?: PcrResult[];
+}
+
+// Daily report feed type child record
+export interface DailyReportFeedType {
+  id: string;
+  dailyReportId: string;
+  feedTypeCode: string;
+  createdAt: string;
+}
+
+// PCR result child record
+export interface PcrResult {
+  id: string;
+  dailyReportId: string;
+  pondId: string;
+  sampleDate: string;
+  diseaseCode: string;
+  result: PcrResultValue;
+  labName?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // Report diagnosis entry
@@ -349,22 +428,17 @@ export interface Harvest {
   notes?: string;
   harvestedBy: string;
   harvestedAt: string;
-  // Date range tracking
   startDate?: string;
   endDate?: string;
   dateRangeType?: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS' | 'CUSTOM';
-  // Aggregated data
   totalFeedKg?: number;
   totalMortalityKg?: number;
   biomassKg?: number;
   shrimpTypeKey?: string;
-  // Water quality at harvest
   dissolvedOxygen?: number;
   temperature?: number;
   pH?: number;
-  // Media
   mediaUrls?: Array<{ url: string; type: string; date: string }>;
-  // Public access
   publicId?: string;
 }
 
@@ -446,6 +520,28 @@ export interface DiagnosisType {
   description: string;
 }
 
+export interface ShrimpStatus {
+  code: string;
+  displayNameEn: string;
+  displayNameVi: string;
+  active: boolean;
+}
+
+export interface PcrDisease {
+  diseaseCode: string;
+  displayNameEn: string;
+  displayNameVi: string;
+  active: boolean;
+}
+
+export interface FeedAdditive {
+  key: string;
+  nameEn: string;
+  nameVi: string;
+  category: string;
+  description: string;
+}
+
 // Harvest summary settings interface
 export interface HarvestSummarySettings {
   id: string;
@@ -518,6 +614,15 @@ export const attachmentSchema = z.object({
   type: z.enum(['image', 'video']),
 });
 
+export const pcrResultInputSchema = z.object({
+  diseaseCode: z.string().min(1, "Disease code is required"),
+  result: z.enum(['POSITIVE', 'NEGATIVE', 'INCONCLUSIVE']),
+  labName: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+export type PcrResultInput = z.infer<typeof pcrResultInputSchema>;
+
 export const dailyReportSchema = z.object({
   pondId: z.string().min(1, "Pond is required"),
   date: z.string().min(1, "Date is required"),
@@ -527,17 +632,27 @@ export const dailyReportSchema = z.object({
   foodAmount: z.number().min(0, "Food amount must be positive"),
   numberOfFeed: z.number().min(1, "Number of feeds must be at least 1"),
   feedTypeKey: z.string().optional(),
+  feedTypeCodes: z.array(z.string()).optional(),
   healthStatus: z.enum(['GOOD', 'OBSERVING', 'BAD']).default('GOOD'),
   mortalityKg: z.number().min(0, "Mortality must be positive"),
+  harvestedAmountKg: z.number().min(0).optional(),
   dissolvedOxygen: z.number().min(0).max(20, "DO must be between 0-20 mg/L"),
   temperature: z.number().min(20).max(40, "Temperature must be between 20-40°C"),
   pH: z.number().min(0).max(14, "pH must be between 0-14"),
   salinity: z.number().optional(),
   turbidity: z.number().optional(),
+  no2MgL: z.number().min(0).optional(),
+  nh3MgL: z.number().min(0).optional(),
+  calciumMgL: z.number().min(0).optional(),
+  magnesiumMgL: z.number().min(0).optional(),
+  potassiumMgL: z.number().min(0).optional(),
+  alkalinityMgL: z.number().min(0).optional(),
+  waterChangePercent: z.number().min(0).max(100).optional(),
   observations: z.string().optional(),
   treatments: z.array(treatmentInputSchema).optional(),
   supplements: z.array(supplementInputSchema).optional(),
   diagnoses: z.array(reportDiagnosisSchema).optional(),
+  pcrResults: z.array(pcrResultInputSchema).optional(),
   attachments: z.array(attachmentSchema).optional(),
 });
 

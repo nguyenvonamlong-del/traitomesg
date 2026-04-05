@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { cache, CACHE_KEYS, CACHE_TTL } from "./cache";
-import { loginSchema, dailyReportSchema, pondTransferSchema, harvestSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema, userCreateSchema, userUpdateSchema, passwordResetSchema } from "@shared/schema";
+import { loginSchema, dailyReportSchema, pondTransferSchema, harvestSchema, alertRuleSchema, pondCreateSchema, pondUpdateSchema, userCreateSchema, userUpdateSchema, passwordResetSchema, pcrResultInputSchema } from "@shared/schema";
 import { z } from "zod";
 
 // Bulk report schema
@@ -448,6 +448,14 @@ export async function registerRoutes(
       healthStatus: reportData.healthStatus || 'GOOD',
       salinity: reportData.salinity,
       turbidity: reportData.turbidity,
+      no2MgL: reportData.no2MgL,
+      nh3MgL: reportData.nh3MgL,
+      calciumMgL: reportData.calciumMgL,
+      magnesiumMgL: reportData.magnesiumMgL,
+      potassiumMgL: reportData.potassiumMgL,
+      alkalinityMgL: reportData.alkalinityMgL,
+      waterChangePercent: reportData.waterChangePercent,
+      harvestedAmountKg: reportData.harvestedAmountKg,
       observations: reportData.observations,
       treatments: (reportData.treatments || []).map((t, i) => ({
         id: `treat-${Date.now()}-${i}`,
@@ -475,8 +483,29 @@ export async function registerRoutes(
       submittedBy: user?.username || 'system',
       submittedAt: new Date().toISOString(),
     });
+
+    if (reportData.feedTypeCodes && reportData.feedTypeCodes.length > 0) {
+      const feedTypes = await storage.createDailyReportFeedTypes(report.id, reportData.feedTypeCodes);
+      report.feedTypes = feedTypes;
+    }
+
+    if (reportData.pcrResults && reportData.pcrResults.length > 0) {
+      const pcrResults = [];
+      for (const pcr of reportData.pcrResults) {
+        const pcrResult = await storage.createPcrResult({
+          dailyReportId: report.id,
+          pondId: reportData.pondId,
+          sampleDate: reportData.date,
+          diseaseCode: pcr.diseaseCode,
+          result: pcr.result,
+          labName: pcr.labName,
+          notes: pcr.notes,
+        });
+        pcrResults.push(pcrResult);
+      }
+      report.pcrResults = pcrResults;
+    }
     
-    // Create audit log
     await storage.createAuditLog({
       timestamp: new Date().toISOString(),
       userId: user?.userId || 'system',
@@ -1011,6 +1040,118 @@ export async function registerRoutes(
     return res.json(settings);
   });
   
+  // PCR Results routes
+  app.get("/api/pcr-results/:pondId", async (req, res) => {
+    const results = await storage.getPcrResultsByPond(req.params.pondId);
+    return res.json(results);
+  });
+
+  app.get("/api/reports/:reportId/pcr-results", async (req, res) => {
+    const results = await storage.getPcrResults(req.params.reportId);
+    return res.json(results);
+  });
+
+  app.get("/api/reports/:reportId/feed-types", async (req, res) => {
+    const feedTypes = await storage.getDailyReportFeedTypes(req.params.reportId);
+    return res.json(feedTypes);
+  });
+
+  // Shrimp Statuses catalog routes
+  app.get("/api/catalogs/shrimp-statuses", async (req, res) => {
+    const statuses = await storage.getShrimpStatuses();
+    return res.json(statuses);
+  });
+
+  app.post("/api/catalogs/shrimp-statuses", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const { code, displayNameEn, displayNameVi, active } = req.body;
+    if (!code || !displayNameEn || !displayNameVi) {
+      return res.status(400).json({ error: "code, displayNameEn, and displayNameVi are required" });
+    }
+    const status = await storage.createShrimpStatus({ code, displayNameEn, displayNameVi, active: active !== false });
+    return res.status(201).json(status);
+  });
+
+  app.patch("/api/catalogs/shrimp-statuses/:code", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const allowedFields = ['displayNameEn', 'displayNameVi', 'active'];
+    const updates: Record<string, unknown> = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) updates[field] = req.body[field];
+    }
+    const updated = await storage.updateShrimpStatus(req.params.code, updates);
+    if (!updated) return res.status(404).json({ error: "Shrimp status not found" });
+    return res.json(updated);
+  });
+
+  app.delete("/api/catalogs/shrimp-statuses/:code", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const deleted = await storage.deleteShrimpStatus(req.params.code);
+    if (!deleted) return res.status(404).json({ error: "Shrimp status not found" });
+    return res.json({ success: true });
+  });
+
+  // PCR Diseases catalog routes
+  app.get("/api/catalogs/pcr-diseases", async (req, res) => {
+    const diseases = await storage.getPcrDiseases();
+    return res.json(diseases);
+  });
+
+  app.post("/api/catalogs/pcr-diseases", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const { diseaseCode, displayNameEn, displayNameVi, active } = req.body;
+    if (!diseaseCode || !displayNameEn || !displayNameVi) {
+      return res.status(400).json({ error: "diseaseCode, displayNameEn, and displayNameVi are required" });
+    }
+    const disease = await storage.createPcrDisease({ diseaseCode, displayNameEn, displayNameVi, active: active !== false });
+    return res.status(201).json(disease);
+  });
+
+  app.patch("/api/catalogs/pcr-diseases/:diseaseCode", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const allowedFields = ['displayNameEn', 'displayNameVi', 'active'];
+    const updates: Record<string, unknown> = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) updates[field] = req.body[field];
+    }
+    const updated = await storage.updatePcrDisease(req.params.diseaseCode, updates);
+    if (!updated) return res.status(404).json({ error: "PCR disease not found" });
+    return res.json(updated);
+  });
+
+  app.delete("/api/catalogs/pcr-diseases/:diseaseCode", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const deleted = await storage.deletePcrDisease(req.params.diseaseCode);
+    if (!deleted) return res.status(404).json({ error: "PCR disease not found" });
+    return res.json({ success: true });
+  });
+
+  // Feed Additives catalog routes
+  app.get("/api/catalogs/feed-additives", async (req, res) => {
+    const additives = await storage.getFeedAdditives();
+    return res.json(additives);
+  });
+
+  app.post("/api/catalogs/feed-additives", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const { key, nameEn, nameVi, category, description } = req.body;
+    if (!key || !nameEn || !nameVi || !category || !description) {
+      return res.status(400).json({ error: "key, nameEn, nameVi, category, and description are required" });
+    }
+    const additive = await storage.createFeedAdditive({ key, nameEn, nameVi, category, description });
+    return res.status(201).json(additive);
+  });
+
+  app.patch("/api/catalogs/feed-additives/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const allowedFields = ['nameEn', 'nameVi', 'category', 'description'];
+    const updates: Record<string, unknown> = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) updates[field] = req.body[field];
+    }
+    const updated = await storage.updateFeedAdditive(req.params.key, updates);
+    if (!updated) return res.status(404).json({ error: "Feed additive not found" });
+    return res.json(updated);
+  });
+
+  app.delete("/api/catalogs/feed-additives/:key", requireRole(['ADMIN', 'MANAGER']), async (req, res) => {
+    const deleted = await storage.deleteFeedAdditive(req.params.key);
+    if (!deleted) return res.status(404).json({ error: "Feed additive not found" });
+    return res.json({ success: true });
+  });
+
   // Audit Log routes
   app.get("/api/audit-logs", async (req, res) => {
     const logs = await storage.getAuditLogs();

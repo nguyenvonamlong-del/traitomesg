@@ -2,6 +2,23 @@
 
 ## Version History
 
+### V1.1 - Schema Enhancement (April 2026)
+**New tables added:**
+- `daily_report_feed_types` - Multi-feed tracking per daily report (child table)
+- `pcr_results` - PCR lab test results linked to daily reports and ponds
+- `shrimp_statuses` - Catalog of shrimp health status codes
+- `pcr_diseases` - Catalog of PCR-testable diseases (EHP, WSSV, AHPND, etc.)
+- `feed_additives` - Catalog of feed additive types
+
+**New daily_reports columns:**
+- `no2_mg_l`, `nh3_mg_l`, `calcium_mg_l`, `magnesium_mg_l`, `potassium_mg_l`, `alkalinity_mg_l` - Extended water chemistry
+- `water_change_percent` - Water change percentage tracking
+- `harvested_amount_kg` - Daily harvest amount (source-of-truth)
+
+**Frontend updates:**
+- Daily Report form: New water chemistry fields (NO₂, NH₃, Ca, Mg, K, Alkalinity), water change %, multi-feed checkbox selection, PCR test results section
+- Catalogs page: 3 new tabs (Shrimp Status, PCR Diseases, Feed Additives) with full CRUD
+
 ### V1.0 - Fresh Snapshot (January 2026)
 **Clean database state** - No pond or daily report data
 - Users table: Contains admin, manager, employee accounts

@@ -71,6 +71,18 @@ CREATE TABLE public.audit_logs (
 
 
 --
+-- Name: daily_report_feed_types; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.daily_report_feed_types (
+    id character varying(100) NOT NULL,
+    daily_report_id character varying(100) NOT NULL,
+    feed_type_code character varying(50) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: daily_reports; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -98,7 +110,14 @@ CREATE TABLE public.daily_reports (
     observations text,
     submitted_by character varying(50) NOT NULL,
     submitted_at timestamp without time zone DEFAULT now() NOT NULL,
-    harvested_amount_kg real DEFAULT 0
+    harvested_amount_kg real DEFAULT 0,
+    no2_mg_l real,
+    nh3_mg_l real,
+    calcium_mg_l real,
+    magnesium_mg_l real,
+    potassium_mg_l real,
+    alkalinity_mg_l real,
+    water_change_percent real
 );
 
 
@@ -128,6 +147,19 @@ CREATE TABLE public.diagnosis_types (
     name_en character varying(100) NOT NULL,
     name_vi character varying(100) NOT NULL,
     symptoms text NOT NULL,
+    description text NOT NULL
+);
+
+
+--
+-- Name: feed_additives; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.feed_additives (
+    key character varying(50) NOT NULL,
+    name_en character varying(100) NOT NULL,
+    name_vi character varying(100) NOT NULL,
+    category character varying(50) NOT NULL,
     description text NOT NULL
 );
 
@@ -195,6 +227,36 @@ CREATE TABLE public.harvests (
 
 
 --
+-- Name: pcr_diseases; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pcr_diseases (
+    disease_code character varying(50) NOT NULL,
+    display_name_en character varying(100) NOT NULL,
+    display_name_vi character varying(100) NOT NULL,
+    active boolean DEFAULT true NOT NULL
+);
+
+
+--
+-- Name: pcr_results; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pcr_results (
+    id character varying(100) NOT NULL,
+    daily_report_id character varying(100) NOT NULL,
+    pond_id character varying(10) NOT NULL,
+    sample_date character varying(10) NOT NULL,
+    disease_code character varying(50) NOT NULL,
+    result character varying(20) NOT NULL,
+    lab_name character varying(100),
+    notes text,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: pond_transfers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -251,6 +313,18 @@ CREATE TABLE public.sessions (
     username character varying(50) NOT NULL,
     expires_at timestamp without time zone NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: shrimp_statuses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.shrimp_statuses (
+    code character varying(30) NOT NULL,
+    display_name_en character varying(100) NOT NULL,
+    display_name_vi character varying(100) NOT NULL,
+    active boolean DEFAULT true NOT NULL
 );
 
 
@@ -332,6 +406,14 @@ ALTER TABLE ONLY public.audit_logs
 
 
 --
+-- Name: daily_report_feed_types daily_report_feed_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.daily_report_feed_types
+    ADD CONSTRAINT daily_report_feed_types_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: daily_reports daily_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -356,6 +438,14 @@ ALTER TABLE ONLY public.diagnosis_types
 
 
 --
+-- Name: feed_additives feed_additives_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.feed_additives
+    ADD CONSTRAINT feed_additives_pkey PRIMARY KEY (key);
+
+
+--
 -- Name: feed_types feed_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -377,6 +467,22 @@ ALTER TABLE ONLY public.harvest_summary_settings
 
 ALTER TABLE ONLY public.harvests
     ADD CONSTRAINT harvests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pcr_diseases pcr_diseases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pcr_diseases
+    ADD CONSTRAINT pcr_diseases_pkey PRIMARY KEY (disease_code);
+
+
+--
+-- Name: pcr_results pcr_results_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pcr_results
+    ADD CONSTRAINT pcr_results_pkey PRIMARY KEY (id);
 
 
 --
@@ -409,6 +515,14 @@ ALTER TABLE ONLY public.sensor_readings
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: shrimp_statuses shrimp_statuses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shrimp_statuses
+    ADD CONSTRAINT shrimp_statuses_pkey PRIMARY KEY (code);
 
 
 --

@@ -15,10 +15,16 @@ import type {
   TreatmentType,
   SupplementType,
   DiagnosisType,
+  ShrimpStatus,
+  PcrDisease,
+  FeedAdditive,
+  PcrResult,
+  DailyReportFeedType,
   HarvestSummarySettings,
   AuditLog,
   PondStatus,
   AlertSeverity,
+  PcrResultValue,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -50,6 +56,15 @@ export interface IStorage {
   getDailyReports(): Promise<DailyReportData[]>;
   getDailyReportsByPond(pondId: string): Promise<DailyReportData[]>;
   createDailyReport(report: Omit<DailyReportData, 'id'>): Promise<DailyReportData>;
+  
+  // Daily Report Feed Types (child table)
+  getDailyReportFeedTypes(dailyReportId: string): Promise<DailyReportFeedType[]>;
+  createDailyReportFeedTypes(dailyReportId: string, feedTypeCodes: string[]): Promise<DailyReportFeedType[]>;
+  
+  // PCR Results (child table)
+  getPcrResults(dailyReportId: string): Promise<PcrResult[]>;
+  getPcrResultsByPond(pondId: string): Promise<PcrResult[]>;
+  createPcrResult(result: Omit<PcrResult, 'id' | 'createdAt' | 'updatedAt'>): Promise<PcrResult>;
   
   // Pond Transfer operations
   getPondTransfers(): Promise<PondTransfer[]>;
@@ -90,6 +105,21 @@ export interface IStorage {
   createDiagnosisType(type: DiagnosisType): Promise<DiagnosisType>;
   updateDiagnosisType(key: string, updates: Partial<DiagnosisType>): Promise<DiagnosisType | undefined>;
   deleteDiagnosisType(key: string): Promise<boolean>;
+
+  // New catalog operations
+  getShrimpStatuses(): Promise<ShrimpStatus[]>;
+  createShrimpStatus(status: ShrimpStatus): Promise<ShrimpStatus>;
+  updateShrimpStatus(code: string, updates: Partial<ShrimpStatus>): Promise<ShrimpStatus | undefined>;
+  deleteShrimpStatus(code: string): Promise<boolean>;
+  getPcrDiseases(): Promise<PcrDisease[]>;
+  createPcrDisease(disease: PcrDisease): Promise<PcrDisease>;
+  updatePcrDisease(diseaseCode: string, updates: Partial<PcrDisease>): Promise<PcrDisease | undefined>;
+  deletePcrDisease(diseaseCode: string): Promise<boolean>;
+  getFeedAdditives(): Promise<FeedAdditive[]>;
+  createFeedAdditive(additive: FeedAdditive): Promise<FeedAdditive>;
+  updateFeedAdditive(key: string, updates: Partial<FeedAdditive>): Promise<FeedAdditive | undefined>;
+  deleteFeedAdditive(key: string): Promise<boolean>;
+
   getHarvestSummarySettings(): Promise<HarvestSummarySettings>;
   updateHarvestSummarySettings(settings: Partial<HarvestSummarySettings>): Promise<HarvestSummarySettings>;
   
@@ -306,6 +336,30 @@ const diagnosisTypesCatalog: DiagnosisType[] = [
   { key: 'ems', nameEn: 'Early Mortality Syndrome', nameVi: 'Hội chứng chết sớm', symptoms: 'High mortality in early stage', description: 'Acute hepatopancreatic necrosis' },
 ];
 
+const shrimpStatusesCatalog: ShrimpStatus[] = [
+  { code: 'GOOD', displayNameEn: 'Good', displayNameVi: 'Tốt', active: true },
+  { code: 'WARNING', displayNameEn: 'Warning', displayNameVi: 'Cảnh báo', active: true },
+  { code: 'BAD', displayNameEn: 'Bad', displayNameVi: 'Xấu', active: true },
+  { code: 'STRESSED', displayNameEn: 'Stressed', displayNameVi: 'Căng thẳng', active: true },
+  { code: 'SICK', displayNameEn: 'Sick', displayNameVi: 'Bệnh', active: true },
+  { code: 'UNKNOWN', displayNameEn: 'Unknown', displayNameVi: 'Không xác định', active: true },
+];
+
+const pcrDiseasesCatalog: PcrDisease[] = [
+  { diseaseCode: 'EHP', displayNameEn: 'EHP', displayNameVi: 'EHP', active: true },
+  { diseaseCode: 'WSSV', displayNameEn: 'White Spot Syndrome', displayNameVi: 'Đốm trắng (WSSV)', active: true },
+  { diseaseCode: 'AHPND', displayNameEn: 'Acute Hepatopancreatic Necrosis', displayNameVi: 'Hoại tử gan tụy cấp (AHPND)', active: true },
+  { diseaseCode: 'IMNV', displayNameEn: 'Infectious Myonecrosis', displayNameVi: 'Hoại tử cơ (IMNV)', active: true },
+  { diseaseCode: 'HPV', displayNameEn: 'Hepatopancreatic Parvovirus', displayNameVi: 'Parvovirus gan tụy (HPV)', active: true },
+];
+
+const feedAdditivesCatalog: FeedAdditive[] = [
+  { key: 'VITAMIN', nameEn: 'Vitamin', nameVi: 'Vitamin', category: 'Supplement', description: 'Vitamin supplement for feed' },
+  { key: 'KHOANG', nameEn: 'Mineral', nameVi: 'Khoáng', category: 'Mineral', description: 'Mineral supplement for feed' },
+  { key: 'BALANGUT', nameEn: 'Balangut', nameVi: 'Balangut', category: 'Feed Additive', description: 'Feed enhancement additive' },
+  { key: 'PSB', nameEn: 'PSB', nameVi: 'PSB', category: 'Probiotic', description: 'Photosynthetic bacteria additive' },
+];
+
 const defaultAlertRules: AlertRule[] = [
   { id: 'rule-1', field: 'temperature', ruleType: 'RANGE', minValue: 26, maxValue: 32, severity: 'WARNING', isActive: true, actionPolicy: 'Alert manager' },
   { id: 'rule-2', field: 'dissolvedOxygen', ruleType: 'MIN', minValue: 4, severity: 'CRITICAL', isActive: true, actionPolicy: 'Alert all staff' },
@@ -347,6 +401,8 @@ export class MemStorage implements IStorage {
   private ponds: Map<string, Pond>;
   private sensorReadings: Map<string, SensorReading>;
   private dailyReports: Map<string, DailyReportData>;
+  private dailyReportFeedTypesMap: Map<string, DailyReportFeedType[]>;
+  private pcrResultsMap: Map<string, PcrResult>;
   private pondTransfers: Map<string, PondTransfer>;
   private harvests: Map<string, Harvest>;
   private alerts: Map<string, Alert>;
@@ -355,50 +411,40 @@ export class MemStorage implements IStorage {
   private auditLogs: Map<string, AuditLog>;
   
   constructor() {
-    // Initialize users
     this.users = new Map();
     mockUsers.forEach(user => this.users.set(user.id, user));
     
-    // Initialize ponds
     this.ponds = new Map();
     const ponds = generatePonds();
     ponds.forEach(pond => this.ponds.set(pond.pondId, pond));
     
-    // Initialize sensor readings
     this.sensorReadings = new Map();
     const readings = generateSensorReadings(ponds);
     readings.forEach(reading => this.sensorReadings.set(reading.pondId, reading));
     
-    // Initialize daily reports
     this.dailyReports = new Map();
     const reports = generateDailyReports();
     reports.forEach(report => this.dailyReports.set(report.id, report));
     
-    // Initialize transfers
+    this.dailyReportFeedTypesMap = new Map();
+    this.pcrResultsMap = new Map();
     this.pondTransfers = new Map();
-    
-    // Initialize harvests
     this.harvests = new Map();
     
-    // Initialize alerts
     this.alerts = new Map();
     const alerts = generateAlerts(ponds);
     alerts.forEach(alert => this.alerts.set(alert.id, alert));
     
-    // Initialize alert rules
     this.alertRules = new Map();
     defaultAlertRules.forEach(rule => this.alertRules.set(rule.id, rule));
     
-    // Initialize diagnoses
     this.diagnoses = new Map();
     const diagnoses = generateDiagnoses();
     diagnoses.forEach(diag => this.diagnoses.set(diag.id, diag));
     
-    // Initialize audit logs
     this.auditLogs = new Map();
   }
   
-  // User operations
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
   }
@@ -448,7 +494,6 @@ export class MemStorage implements IStorage {
     return updated;
   }
   
-  // Pond operations
   async getPonds(): Promise<Pond[]> {
     return Array.from(this.ponds.values());
   }
@@ -477,7 +522,6 @@ export class MemStorage implements IStorage {
     const pond = this.ponds.get(pondId);
     if (!pond) return undefined;
     
-    // If updating currentShrimpTypeKey, also update shrimpType
     if (updates.currentShrimpTypeKey) {
       const shrimpTypes: Record<string, string> = {
         vannamei: 'Vannamei',
@@ -487,7 +531,6 @@ export class MemStorage implements IStorage {
       updates.shrimpType = shrimpTypes[updates.currentShrimpTypeKey] || updates.currentShrimpTypeKey;
     }
     
-    // If changing pondId, need to re-key in the map
     if (updates.pondId && updates.pondId !== pondId) {
       const updated = { ...pond, ...updates };
       this.ponds.delete(pondId);
@@ -500,7 +543,6 @@ export class MemStorage implements IStorage {
     return updated;
   }
   
-  // Sensor operations
   async getSensorReadings(): Promise<SensorReading[]> {
     return Array.from(this.sensorReadings.values());
   }
@@ -509,7 +551,6 @@ export class MemStorage implements IStorage {
     return this.sensorReadings.get(pondId);
   }
   
-  // Daily Report operations
   async getDailyReports(): Promise<DailyReportData[]> {
     return Array.from(this.dailyReports.values());
   }
@@ -524,8 +565,38 @@ export class MemStorage implements IStorage {
     this.dailyReports.set(id, newReport);
     return newReport;
   }
+
+  async getDailyReportFeedTypes(dailyReportId: string): Promise<DailyReportFeedType[]> {
+    return this.dailyReportFeedTypesMap.get(dailyReportId) || [];
+  }
+
+  async createDailyReportFeedTypes(dailyReportId: string, feedTypeCodes: string[]): Promise<DailyReportFeedType[]> {
+    const entries: DailyReportFeedType[] = feedTypeCodes.map(code => ({
+      id: `drft-${randomUUID()}`,
+      dailyReportId,
+      feedTypeCode: code,
+      createdAt: new Date().toISOString(),
+    }));
+    this.dailyReportFeedTypesMap.set(dailyReportId, entries);
+    return entries;
+  }
+
+  async getPcrResults(dailyReportId: string): Promise<PcrResult[]> {
+    return Array.from(this.pcrResultsMap.values()).filter(r => r.dailyReportId === dailyReportId);
+  }
+
+  async getPcrResultsByPond(pondId: string): Promise<PcrResult[]> {
+    return Array.from(this.pcrResultsMap.values()).filter(r => r.pondId === pondId);
+  }
+
+  async createPcrResult(result: Omit<PcrResult, 'id' | 'createdAt' | 'updatedAt'>): Promise<PcrResult> {
+    const id = `pcr-${randomUUID()}`;
+    const now = new Date().toISOString();
+    const pcrResult: PcrResult = { ...result, id, createdAt: now, updatedAt: now };
+    this.pcrResultsMap.set(id, pcrResult);
+    return pcrResult;
+  }
   
-  // Pond Transfer operations
   async getPondTransfers(): Promise<PondTransfer[]> {
     return Array.from(this.pondTransfers.values());
   }
@@ -537,7 +608,6 @@ export class MemStorage implements IStorage {
     return newTransfer;
   }
   
-  // Alert operations
   async getAlerts(): Promise<Alert[]> {
     return Array.from(this.alerts.values());
   }
@@ -550,7 +620,6 @@ export class MemStorage implements IStorage {
     return updated;
   }
   
-  // Alert Rule operations
   async getAlertRules(): Promise<AlertRule[]> {
     return Array.from(this.alertRules.values());
   }
@@ -574,7 +643,6 @@ export class MemStorage implements IStorage {
     return this.alertRules.delete(ruleId);
   }
   
-  // Diagnosis operations
   async getDiagnoses(): Promise<Diagnosis[]> {
     return Array.from(this.diagnoses.values());
   }
@@ -584,13 +652,8 @@ export class MemStorage implements IStorage {
   }
   
   // Catalog operations
-  async getShrimpTypes(): Promise<ShrimpType[]> {
-    return shrimpTypesCatalog;
-  }
-  async createShrimpType(type: ShrimpType): Promise<ShrimpType> {
-    shrimpTypesCatalog.push(type);
-    return type;
-  }
+  async getShrimpTypes(): Promise<ShrimpType[]> { return shrimpTypesCatalog; }
+  async createShrimpType(type: ShrimpType): Promise<ShrimpType> { shrimpTypesCatalog.push(type); return type; }
   async updateShrimpType(key: string, updates: Partial<ShrimpType>): Promise<ShrimpType | undefined> {
     const idx = shrimpTypesCatalog.findIndex(t => t.key === key);
     if (idx === -1) return undefined;
@@ -604,13 +667,8 @@ export class MemStorage implements IStorage {
     return true;
   }
 
-  async getFeedTypes(): Promise<FeedType[]> {
-    return feedTypesCatalog;
-  }
-  async createFeedType(type: FeedType): Promise<FeedType> {
-    feedTypesCatalog.push(type);
-    return type;
-  }
+  async getFeedTypes(): Promise<FeedType[]> { return feedTypesCatalog; }
+  async createFeedType(type: FeedType): Promise<FeedType> { feedTypesCatalog.push(type); return type; }
   async updateFeedType(key: string, updates: Partial<FeedType>): Promise<FeedType | undefined> {
     const idx = feedTypesCatalog.findIndex(t => t.key === key);
     if (idx === -1) return undefined;
@@ -624,13 +682,8 @@ export class MemStorage implements IStorage {
     return true;
   }
 
-  async getTreatmentTypes(): Promise<TreatmentType[]> {
-    return treatmentTypesCatalog;
-  }
-  async createTreatmentType(type: TreatmentType): Promise<TreatmentType> {
-    treatmentTypesCatalog.push(type);
-    return type;
-  }
+  async getTreatmentTypes(): Promise<TreatmentType[]> { return treatmentTypesCatalog; }
+  async createTreatmentType(type: TreatmentType): Promise<TreatmentType> { treatmentTypesCatalog.push(type); return type; }
   async updateTreatmentType(key: string, updates: Partial<TreatmentType>): Promise<TreatmentType | undefined> {
     const idx = treatmentTypesCatalog.findIndex(t => t.key === key);
     if (idx === -1) return undefined;
@@ -644,13 +697,8 @@ export class MemStorage implements IStorage {
     return true;
   }
 
-  async getSupplementTypes(): Promise<SupplementType[]> {
-    return supplementTypesCatalog;
-  }
-  async createSupplementType(type: SupplementType): Promise<SupplementType> {
-    supplementTypesCatalog.push(type);
-    return type;
-  }
+  async getSupplementTypes(): Promise<SupplementType[]> { return supplementTypesCatalog; }
+  async createSupplementType(type: SupplementType): Promise<SupplementType> { supplementTypesCatalog.push(type); return type; }
   async updateSupplementType(key: string, updates: Partial<SupplementType>): Promise<SupplementType | undefined> {
     const idx = supplementTypesCatalog.findIndex(t => t.key === key);
     if (idx === -1) return undefined;
@@ -664,13 +712,8 @@ export class MemStorage implements IStorage {
     return true;
   }
 
-  async getDiagnosisTypes(): Promise<DiagnosisType[]> {
-    return diagnosisTypesCatalog;
-  }
-  async createDiagnosisType(type: DiagnosisType): Promise<DiagnosisType> {
-    diagnosisTypesCatalog.push(type);
-    return type;
-  }
+  async getDiagnosisTypes(): Promise<DiagnosisType[]> { return diagnosisTypesCatalog; }
+  async createDiagnosisType(type: DiagnosisType): Promise<DiagnosisType> { diagnosisTypesCatalog.push(type); return type; }
   async updateDiagnosisType(key: string, updates: Partial<DiagnosisType>): Promise<DiagnosisType | undefined> {
     const idx = diagnosisTypesCatalog.findIndex(t => t.key === key);
     if (idx === -1) return undefined;
@@ -684,60 +727,77 @@ export class MemStorage implements IStorage {
     return true;
   }
 
-  private harvestSummarySettings: HarvestSummarySettings = {
-    id: 'default',
-    maxPhotos: 5,
-    maxVideos: 2,
-    showTotalFeed: true,
-    showTotalMortality: true,
-    showBiomass: true,
-    showWaterQuality: true,
-    showShrimpType: true,
-    showHarvestMethod: true,
-    showDateRange: true,
-    showNotes: true,
-    mediaQuality: 'low',
-  };
+  // New catalog operations
+  async getShrimpStatuses(): Promise<ShrimpStatus[]> { return shrimpStatusesCatalog; }
+  async createShrimpStatus(status: ShrimpStatus): Promise<ShrimpStatus> { shrimpStatusesCatalog.push(status); return status; }
+  async updateShrimpStatus(code: string, updates: Partial<ShrimpStatus>): Promise<ShrimpStatus | undefined> {
+    const idx = shrimpStatusesCatalog.findIndex(s => s.code === code);
+    if (idx === -1) return undefined;
+    shrimpStatusesCatalog[idx] = { ...shrimpStatusesCatalog[idx], ...updates };
+    return shrimpStatusesCatalog[idx];
+  }
+  async deleteShrimpStatus(code: string): Promise<boolean> {
+    const idx = shrimpStatusesCatalog.findIndex(s => s.code === code);
+    if (idx === -1) return false;
+    shrimpStatusesCatalog.splice(idx, 1);
+    return true;
+  }
+
+  async getPcrDiseases(): Promise<PcrDisease[]> { return pcrDiseasesCatalog; }
+  async createPcrDisease(disease: PcrDisease): Promise<PcrDisease> { pcrDiseasesCatalog.push(disease); return disease; }
+  async updatePcrDisease(diseaseCode: string, updates: Partial<PcrDisease>): Promise<PcrDisease | undefined> {
+    const idx = pcrDiseasesCatalog.findIndex(d => d.diseaseCode === diseaseCode);
+    if (idx === -1) return undefined;
+    pcrDiseasesCatalog[idx] = { ...pcrDiseasesCatalog[idx], ...updates };
+    return pcrDiseasesCatalog[idx];
+  }
+  async deletePcrDisease(diseaseCode: string): Promise<boolean> {
+    const idx = pcrDiseasesCatalog.findIndex(d => d.diseaseCode === diseaseCode);
+    if (idx === -1) return false;
+    pcrDiseasesCatalog.splice(idx, 1);
+    return true;
+  }
+
+  async getFeedAdditives(): Promise<FeedAdditive[]> { return feedAdditivesCatalog; }
+  async createFeedAdditive(additive: FeedAdditive): Promise<FeedAdditive> { feedAdditivesCatalog.push(additive); return additive; }
+  async updateFeedAdditive(key: string, updates: Partial<FeedAdditive>): Promise<FeedAdditive | undefined> {
+    const idx = feedAdditivesCatalog.findIndex(a => a.key === key);
+    if (idx === -1) return undefined;
+    feedAdditivesCatalog[idx] = { ...feedAdditivesCatalog[idx], ...updates };
+    return feedAdditivesCatalog[idx];
+  }
+  async deleteFeedAdditive(key: string): Promise<boolean> {
+    const idx = feedAdditivesCatalog.findIndex(a => a.key === key);
+    if (idx === -1) return false;
+    feedAdditivesCatalog.splice(idx, 1);
+    return true;
+  }
 
   async getHarvestSummarySettings(): Promise<HarvestSummarySettings> {
-    return this.harvestSummarySettings;
+    return {
+      id: 'default', maxPhotos: 5, maxVideos: 2,
+      showTotalFeed: true, showTotalMortality: true, showBiomass: true,
+      showWaterQuality: true, showShrimpType: true, showHarvestMethod: true,
+      showDateRange: true, showNotes: true, mediaQuality: 'low',
+    };
   }
-
+  
   async updateHarvestSummarySettings(settings: Partial<HarvestSummarySettings>): Promise<HarvestSummarySettings> {
-    this.harvestSummarySettings = { ...this.harvestSummarySettings, ...settings, id: 'default' };
-    return this.harvestSummarySettings;
-  }
-  
-  // Audit Log operations
-  async getAuditLogs(): Promise<AuditLog[]> {
-    return Array.from(this.auditLogs.values()).sort((a, b) => 
-      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    );
-  }
-  
-  async createAuditLog(log: Omit<AuditLog, 'id'>): Promise<AuditLog> {
-    const id = `audit-${randomUUID()}`;
-    const newLog = { ...log, id };
-    this.auditLogs.set(id, newLog);
-    return newLog;
+    const current = await this.getHarvestSummarySettings();
+    return { ...current, ...settings };
   }
 
   // Harvest operations
   async getHarvests(): Promise<Harvest[]> {
-    return Array.from(this.harvests.values()).sort((a, b) => 
-      new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime()
-    );
+    return Array.from(this.harvests.values());
   }
 
   async getHarvestsByPond(pondId: string): Promise<Harvest[]> {
-    return Array.from(this.harvests.values())
-      .filter(h => h.pondId === pondId)
-      .sort((a, b) => new Date(b.harvestedAt).getTime() - new Date(a.harvestedAt).getTime());
+    return Array.from(this.harvests.values()).filter(h => h.pondId === pondId);
   }
 
   async getHarvestByPublicId(publicId: string): Promise<Harvest | null> {
-    const harvests = Array.from(this.harvests.values());
-    return harvests.find(h => h.publicId === publicId) || null;
+    return Array.from(this.harvests.values()).find(h => h.publicId === publicId) || null;
   }
 
   async createHarvest(harvest: Omit<Harvest, 'id'>): Promise<Harvest> {
@@ -747,16 +807,23 @@ export class MemStorage implements IStorage {
     return newHarvest;
   }
 
-  private sessions: Map<string, { userId: string; username: string; expiresAt: Date }> = new Map();
+  // Audit Log operations
+  async getAuditLogs(): Promise<AuditLog[]> {
+    return Array.from(this.auditLogs.values());
+  }
+
+  async createAuditLog(log: Omit<AuditLog, 'id'>): Promise<AuditLog> {
+    const id = `audit-${randomUUID()}`;
+    const newLog = { ...log, id };
+    this.auditLogs.set(id, newLog);
+    return newLog;
+  }
+
+  // Session operations (in-memory)
+  private sessions = new Map<string, { userId: string; username: string; expiresAt: Date }>();
 
   async getSession(sessionId: string): Promise<{ userId: string; username: string; expiresAt: Date } | undefined> {
-    const session = this.sessions.get(sessionId);
-    if (!session) return undefined;
-    if (new Date() > session.expiresAt) {
-      this.sessions.delete(sessionId);
-      return undefined;
-    }
-    return session;
+    return this.sessions.get(sessionId);
   }
 
   async createSession(userId: string, username: string, expiresAt: Date): Promise<string> {
@@ -770,7 +837,7 @@ export class MemStorage implements IStorage {
   }
 }
 
-// Use database storage if DATABASE_URL is set, otherwise use in-memory storage
+import { db } from "./db";
 import { dbStorage } from "./db-storage";
 
-export const storage: IStorage = process.env.DATABASE_URL ? dbStorage : new MemStorage();
+export const storage: IStorage = db ? dbStorage : new MemStorage();

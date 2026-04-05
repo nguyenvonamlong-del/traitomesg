@@ -7,6 +7,9 @@ import {
   supplementTypesTable,
   diagnosisTypesTable,
   alertRulesTable,
+  shrimpStatusesTable,
+  pcrDiseasesTable,
+  feedAdditivesTable,
 } from "@shared/schema";
 
 export async function autoSeedDatabase() {
@@ -18,7 +21,8 @@ export async function autoSeedDatabase() {
   try {
     const existingUsers = await db.select().from(usersTable);
     if (existingUsers.length > 0) {
-      console.log("Database already has users, skipping auto-seed");
+      console.log("Database already has users, checking new catalog tables...");
+      await seedNewCatalogs();
       return;
     }
 
@@ -59,18 +63,25 @@ export async function autoSeedDatabase() {
     ]);
 
     await db.insert(feedTypesTable).values([
+      { key: "NO_0", nameEn: "No.0", nameVi: "No.0", protein: 40, description: "Starter feed for PL stage" },
+      { key: "NO_1", nameEn: "No.1", nameVi: "No.1", protein: 38, description: "Early growth feed" },
+      { key: "NO_2", nameEn: "No.2", nameVi: "No.2", protein: 35, description: "Grower feed" },
       { key: "starter", nameEn: "Starter Feed", nameVi: "Thức ăn khởi đầu", protein: 40, description: "For early stage shrimp" },
       { key: "grower", nameEn: "Grower Feed", nameVi: "Thức ăn tăng trưởng", protein: 35, description: "For growing shrimp" },
       { key: "finisher", nameEn: "Finisher Feed", nameVi: "Thức ăn hoàn thiện", protein: 32, description: "For harvest-ready shrimp" },
     ]);
 
     await db.insert(treatmentTypesTable).values([
+      { key: "TIPTOPP_POND", nameEn: "Tiptopp Pond", nameVi: "Tiptopp Pond", category: "Water Treatment", description: "Water treatment product" },
+      { key: "PSB", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria" },
+      { key: "VOI", nameEn: "Lime", nameVi: "Vôi", category: "Water Treatment", description: "pH adjustment and disinfection" },
+      { key: "KALI", nameEn: "Potassium", nameVi: "Kali", category: "Mineral", description: "Potassium supplement" },
+      { key: "MG", nameEn: "Magnesium", nameVi: "MG", category: "Mineral", description: "Magnesium supplement" },
+      { key: "CANXI", nameEn: "Calcium", nameVi: "Canxi", category: "Mineral", description: "Calcium supplement" },
+      { key: "VI_SINH", nameEn: "Microbes", nameVi: "Vi sinh", category: "Probiotic", description: "Beneficial microorganisms" },
       { key: "lime", nameEn: "Lime", nameVi: "Vôi", category: "Water Treatment", description: "pH adjustment and disinfection" },
       { key: "microbes", nameEn: "Microbes", nameVi: "Vi sinh", category: "Probiotic", description: "Beneficial microorganisms" },
       { key: "psb", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria" },
-      { key: "antibiotic_a", nameEn: "Antibiotic A", nameVi: "Kháng sinh A", category: "Antibiotic", description: "General antibiotic treatment" },
-      { key: "probiotic_b", nameEn: "Probiotic B", nameVi: "Lợi khuẩn B", category: "Probiotic", description: "Beneficial bacteria supplement" },
-      { key: "vitamin_c", nameEn: "Vitamin C Boost", nameVi: "Bổ sung Vitamin C", category: "Vitamin", description: "Immune system support" },
     ]);
 
     await db.insert(supplementTypesTable).values([
@@ -95,8 +106,52 @@ export async function autoSeedDatabase() {
       { id: "rule-4", field: "mortality", ruleType: "MAX", maxValue: 1.0, severity: "CRITICAL", isActive: true, actionPolicy: "Immediate inspection" },
     ]);
 
-    console.log("Auto-seed completed successfully! Created users, catalogs, and alert rules only.");
+    await seedNewCatalogs();
+
+    console.log("Auto-seed completed successfully!");
   } catch (error) {
     console.error("Auto-seed error:", error);
+  }
+}
+
+async function seedNewCatalogs() {
+  try {
+    const existingStatuses = await db.select().from(shrimpStatusesTable);
+    if (existingStatuses.length === 0) {
+      console.log("Seeding shrimp_statuses catalog...");
+      await db.insert(shrimpStatusesTable).values([
+        { code: "GOOD", displayNameEn: "Good", displayNameVi: "Tốt", active: true },
+        { code: "WARNING", displayNameEn: "Warning", displayNameVi: "Cảnh báo", active: true },
+        { code: "BAD", displayNameEn: "Bad", displayNameVi: "Xấu", active: true },
+        { code: "STRESSED", displayNameEn: "Stressed", displayNameVi: "Căng thẳng", active: true },
+        { code: "SICK", displayNameEn: "Sick", displayNameVi: "Bệnh", active: true },
+        { code: "UNKNOWN", displayNameEn: "Unknown", displayNameVi: "Không xác định", active: true },
+      ]);
+    }
+
+    const existingPcrDiseases = await db.select().from(pcrDiseasesTable);
+    if (existingPcrDiseases.length === 0) {
+      console.log("Seeding pcr_diseases catalog...");
+      await db.insert(pcrDiseasesTable).values([
+        { diseaseCode: "EHP", displayNameEn: "EHP", displayNameVi: "EHP", active: true },
+        { diseaseCode: "WSSV", displayNameEn: "White Spot Syndrome", displayNameVi: "Đốm trắng (WSSV)", active: true },
+        { diseaseCode: "AHPND", displayNameEn: "Acute Hepatopancreatic Necrosis", displayNameVi: "Hoại tử gan tụy cấp (AHPND)", active: true },
+        { diseaseCode: "IMNV", displayNameEn: "Infectious Myonecrosis", displayNameVi: "Hoại tử cơ (IMNV)", active: true },
+        { diseaseCode: "HPV", displayNameEn: "Hepatopancreatic Parvovirus", displayNameVi: "Parvovirus gan tụy (HPV)", active: true },
+      ]);
+    }
+
+    const existingAdditives = await db.select().from(feedAdditivesTable);
+    if (existingAdditives.length === 0) {
+      console.log("Seeding feed_additives catalog...");
+      await db.insert(feedAdditivesTable).values([
+        { key: "VITAMIN", nameEn: "Vitamin", nameVi: "Vitamin", category: "Supplement", description: "Vitamin supplement for feed" },
+        { key: "KHOANG", nameEn: "Mineral", nameVi: "Khoáng", category: "Mineral", description: "Mineral supplement for feed" },
+        { key: "BALANGUT", nameEn: "Balangut", nameVi: "Balangut", category: "Feed Additive", description: "Feed enhancement additive" },
+        { key: "PSB", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria additive" },
+      ]);
+    }
+  } catch (error) {
+    console.error("Error seeding new catalogs:", error);
   }
 }
