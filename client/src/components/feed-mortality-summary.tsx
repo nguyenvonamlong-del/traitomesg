@@ -98,10 +98,9 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
 
     filteredReports.forEach((r) => {
       const existing = pondMap.get(r.pondId) || { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0 };
-      const feedForReport = r.foodAmount * r.numberOfFeed;
-      existing.totalFood += feedForReport;
+      existing.totalFood += r.foodAmount;
       existing.totalMortality += r.mortalityKg;
-      existing.totalBiomass += feedForReport - r.mortalityKg;
+      existing.totalBiomass += r.foodAmount - r.mortalityKg;
       pondMap.set(r.pondId, existing);
     });
 

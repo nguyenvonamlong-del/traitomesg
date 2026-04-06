@@ -89,7 +89,7 @@ export default function InventoryPage() {
       if (!usage[feedTypeKey]) {
         usage[feedTypeKey] = { typeKey: feedTypeKey, name, totalKg: 0, feedCount: 0 };
       }
-      usage[feedTypeKey].totalKg += report.foodAmount * report.numberOfFeed;
+      usage[feedTypeKey].totalKg += report.foodAmount;
       usage[feedTypeKey].feedCount += report.numberOfFeed;
     });
     

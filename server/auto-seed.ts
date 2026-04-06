@@ -151,6 +151,34 @@ async function seedNewCatalogs() {
         { key: "PSB", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria additive" },
       ]);
     }
+
+    const farmTreatments = [
+      { key: "TIPTOPP_POND", nameEn: "Tiptopp Pond", nameVi: "Tiptopp Pond", category: "Water Treatment", description: "Water treatment product" },
+      { key: "PSB", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria" },
+      { key: "VOI", nameEn: "Lime", nameVi: "Vôi", category: "Water Treatment", description: "pH adjustment and disinfection" },
+      { key: "KALI", nameEn: "Potassium", nameVi: "Kali", category: "Mineral", description: "Potassium supplement" },
+      { key: "MG", nameEn: "Magnesium", nameVi: "MG", category: "Mineral", description: "Magnesium supplement" },
+      { key: "CANXI", nameEn: "Calcium", nameVi: "Canxi", category: "Mineral", description: "Calcium supplement" },
+      { key: "VI_SINH", nameEn: "Microbes", nameVi: "Vi sinh", category: "Probiotic", description: "Beneficial microorganisms" },
+    ];
+    const existingTreatments = await db.select().from(treatmentTypesTable);
+    const existingTreatmentKeys = new Set(existingTreatments.map(t => t.key));
+    const missingTreatments = farmTreatments.filter(t => !existingTreatmentKeys.has(t.key));
+    if (missingTreatments.length > 0) {
+      console.log(`Seeding ${missingTreatments.length} missing treatment types...`);
+      await db.insert(treatmentTypesTable).values(missingTreatments);
+    }
+
+    const farmSupplements = [
+      { key: "PSB", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria supplement" },
+    ];
+    const existingSupplements = await db.select().from(supplementTypesTable);
+    const existingSupplementKeys = new Set(existingSupplements.map(s => s.key));
+    const missingSupplements = farmSupplements.filter(s => !existingSupplementKeys.has(s.key));
+    if (missingSupplements.length > 0) {
+      console.log(`Seeding ${missingSupplements.length} missing supplement types...`);
+      await db.insert(supplementTypesTable).values(missingSupplements);
+    }
   } catch (error) {
     console.error("Error seeding new catalogs:", error);
   }

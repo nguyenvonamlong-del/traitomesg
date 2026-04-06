@@ -16,7 +16,7 @@ function calculateBiomass(pondReports: DailyReportData[]): { biomass: number; to
     return { biomass: 0, totalFood: 0, totalMortality: 0 };
   }
 
-  const totalFood = pondReports.reduce((sum, r) => sum + (r.foodAmount * r.numberOfFeed), 0);
+  const totalFood = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
   const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
   const netBiomass = totalFood - totalMortality;
 

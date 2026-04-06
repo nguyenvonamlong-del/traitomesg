@@ -254,7 +254,7 @@ export function FarmChatbot() {
         if (pondReports.length === 0) return { biomass: 0, valid: false, totalFood: 0, totalMortality: 0, latestReport: null };
         
         const latestReport = pondReports.reduce((latest, r) => r.doc > latest.doc ? r : latest, pondReports[0]);
-        const totalFood = pondReports.reduce((sum, r) => sum + (r.foodAmount * r.numberOfFeed), 0);
+        const totalFood = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
         const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
         const netBiomass = totalFood - totalMortality;
         
@@ -348,7 +348,7 @@ export function FarmChatbot() {
       let totalFeedKg = 0;
       recentReports.forEach(report => {
         const feedType = report.feedTypeKey || 'unknown';
-        const amount = report.foodAmount * report.numberOfFeed;
+        const amount = report.foodAmount;
         feedUsage[feedType] = (feedUsage[feedType] || 0) + amount;
         totalFeedKg += amount;
       });
@@ -437,7 +437,7 @@ export function FarmChatbot() {
           : null;
         
         // Use same formula as dashboard: Net Biomass = (Food Amount × Number of Feeds) - Mortality
-        const totalFood = pondReports.reduce((sum, r) => sum + (r.foodAmount * r.numberOfFeed), 0);
+        const totalFood = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
         const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
         const netBiomass = totalFood - totalMortality;
         
