@@ -43,6 +43,8 @@ Preferred communication style: Simple, everyday language.
 - **Component Library**: shadcn/ui for consistent, accessible UI.
 - **Data Migration System**: Robust Excel migration for historical data, handling variable layouts, pond transfer chains, data normalization, and conflict resolution.
 - **Pond Transfer Enrichment**: Automatically parses Vietnamese notes to extract and enrich transfer details like biomass, shrimp size, and count.
+- **Stocking Count Tracking**: Stores the initial shrimp stocking count ("Lượng tôm thả") per pond from Excel data. Auto-enriched on startup for existing ponds.
+- **Transfer-Aware Biomass**: Net Biomass formula accounts for transfers (in/out with transfer mortality) and harvests: `Food Fed - Mortality + Transfer In (net) - Transfer Out - Harvested`.
 - **Comprehensive Daily Reports**: Enhanced daily report forms to capture detailed water chemistry, multi-feed types, PCR test results, diagnoses, treatments, and supplements.
 - **Advanced Trending Analysis**: Dashboard features granular filtering for ponds, metrics, diagnoses, and treatments with overlaid diagnosis event markers on charts.
 - **Harvest Tracking**: Enhanced harvest tracking with date range selection, aggregated data calculation (feed, mortality, biomass), water quality snapshots, media collection, and public shareable summaries with QR codes.

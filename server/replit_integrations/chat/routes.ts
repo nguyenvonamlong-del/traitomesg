@@ -53,7 +53,7 @@ async function getFarmDataContext(): Promise<string> {
       const latestReport = pondReports[0];
       const biomassData = calculateBiomass(pond.pondId, pondReports, transfers, harvests);
       
-      let summary = `Pond ${pond.pondId} (Zone: ${pond.groupZone}): Status=${pond.status}, Shrimp Type=${pond.shrimpType || 'N/A'}, Active=${pond.isActive}`;
+      let summary = `Pond ${pond.pondId} (Zone: ${pond.groupZone}): Status=${pond.status}, Shrimp Type=${pond.shrimpType || 'N/A'}, Active=${pond.isActive}, Initial Stocking=${pond.stockingCount ? pond.stockingCount.toLocaleString() : 'N/A'}`;
       
       if (latestReport) {
         summary += `, Latest Report (${latestReport.date}): DOC=${latestReport.doc}, Size=${latestReport.sizeG?.toFixed(1) || 'N/A'}g, ADG=${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/day, Feed=${latestReport.foodAmount}kg, Temperature=${latestReport.temperature}°C, pH=${latestReport.pH}, DO=${latestReport.dissolvedOxygen}mg/L, Daily Mortality=${latestReport.mortalityKg}kg`;

@@ -822,6 +822,7 @@ export class DatabaseStorage implements IStorage {
       depthM: p.depthM,
       isActive: p.isActive,
       assignedTo: p.assignedTo || undefined,
+      stockingCount: p.stockingCount,
     };
   }
 
