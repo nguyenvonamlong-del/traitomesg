@@ -204,3 +204,44 @@ export function extractSourcePonds(sheetName: string): string[] | null {
   const ponds = inner.split(/[,]/).map(p => p.trim().toUpperCase()).filter(p => /^[A-Z]\d+$/.test(p));
   return ponds.length > 0 ? ponds : null;
 }
+
+export interface ParsedTransferNote {
+  destinationPondId: string;
+  biomassKg: number;
+  shrimpSizeG: number | null;
+  shrimpCount: number | null;
+}
+
+export function parseTransferNote(note: string): ParsedTransferNote | null {
+  if (!note) return null;
+  const lower = note.toLowerCase();
+  if (!lower.includes('san tôm') && !lower.includes('san tom')) return null;
+
+  const pondMatch = note.match(/qua\s+(?:ao\s+)?([A-Z]\d+)/i);
+  if (!pondMatch) return null;
+  const destinationPondId = pondMatch[1].toUpperCase();
+
+  let biomassKg = 0;
+  const qtyMatch = note.match(/lượng\s+([\d.,]+)\s*(kg)?/i);
+  if (qtyMatch) {
+    biomassKg = parseVietnameseNumber(qtyMatch[1]);
+  }
+
+  let shrimpSizeG: number | null = null;
+  const sizeMatch = note.match(/size\s+([\d.,]+)\s*g/i);
+  if (sizeMatch) {
+    shrimpSizeG = parseVietnameseNumber(sizeMatch[1]);
+  }
+
+  let shrimpCount: number | null = null;
+  const countMatch = note.match(/tổng\s+([\d.,]+)\s*k?\s*con/i);
+  if (countMatch) {
+    let count = parseVietnameseNumber(countMatch[1]);
+    if (note.match(/[\d.,]+\s*k\s*con/i)) {
+      count *= 1000;
+    }
+    shrimpCount = Math.round(count);
+  }
+
+  return { destinationPondId, biomassKg, shrimpSizeG, shrimpCount };
+}

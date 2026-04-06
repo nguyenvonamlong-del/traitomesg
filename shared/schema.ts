@@ -94,6 +94,8 @@ export const pondTransfersTable = pgTable("pond_transfers", {
   destinationPondId: varchar("destination_pond_id", { length: 10 }).notNull(),
   biomassKg: real("biomass_kg").notNull(),
   mortalityKg: real("mortality_kg").notNull().default(0),
+  shrimpSizeG: real("shrimp_size_g"),
+  shrimpCount: integer("shrimp_count"),
   notes: text("notes"),
   transferredBy: varchar("transferred_by", { length: 50 }).notNull(),
   transferredAt: timestamp("transferred_at").notNull().defaultNow(),
@@ -409,6 +411,8 @@ export interface PondTransfer {
   destinationPondId: string;
   biomassKg: number;
   mortalityKg: number;
+  shrimpSizeG: number | null;
+  shrimpCount: number | null;
   notes: string;
   transferredBy: string;
   transferredAt: string;

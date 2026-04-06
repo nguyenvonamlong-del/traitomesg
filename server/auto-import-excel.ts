@@ -1,7 +1,8 @@
 import { db } from "./db";
-import { pondsTable } from "@shared/schema";
+import { pondsTable, pondTransfersTable } from "@shared/schema";
 import { parseAllFiles } from "./services/shrimpImportService";
-import { applyImport } from "../scripts/import_shrimp_apply";
+import { applyImport, enrichTransfersFromNotes } from "../scripts/import_shrimp_apply";
+import { eq } from "drizzle-orm";
 import path from "path";
 import fs from "fs";
 
@@ -18,6 +19,22 @@ export async function autoImportExcel() {
 
     if (hasExcelPonds.length >= 10) {
       console.log(`Excel data already imported (${hasExcelPonds.length} ponds found), skipping...`);
+      
+      const transfers = await db.select().from(pondTransfersTable);
+      const unenriched = transfers.filter(t => t.biomassKg === 0 && t.shrimpSizeG === null);
+      if (unenriched.length > 0) {
+        console.log(`Found ${unenriched.length} unenriched transfers, running enrichment...`);
+        const importsDir = path.resolve("imports/shrimp");
+        if (fs.existsSync(importsDir)) {
+          const xlsxFiles = fs.readdirSync(importsDir).filter(f => f.endsWith(".xlsx"));
+          if (xlsxFiles.length > 0) {
+            const files = xlsxFiles.map(f => path.join(importsDir, f));
+            const { ponds } = parseAllFiles(files);
+            const enrichedCount = await enrichTransfersFromNotes(ponds);
+            console.log(`Enriched ${enrichedCount} transfers from notes`);
+          }
+        }
+      }
       return;
     }
 
@@ -45,6 +62,9 @@ export async function autoImportExcel() {
 
     const result = await applyImport(ponds);
     console.log(`Auto-import complete: ${result.pondsCreated} ponds, ${result.reportsCreated} reports, ${result.feedTypeLinks} feed links, ${result.transfersCreated} transfers`);
+    
+    const enrichedCount = await enrichTransfersFromNotes(ponds);
+    console.log(`Enriched ${enrichedCount} transfers from Excel notes`);
   } catch (error) {
     console.error("Auto-import error:", error);
   }

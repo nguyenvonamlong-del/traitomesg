@@ -528,7 +528,8 @@ export default function PondDetailsPage() {
                     <TableHead>{language === 'en' ? 'From' : 'Từ ao'}</TableHead>
                     <TableHead>{language === 'en' ? 'To' : 'Đến ao'}</TableHead>
                     <TableHead className="text-right">{language === 'en' ? 'Biomass (kg)' : 'Sinh khối (kg)'}</TableHead>
-                    <TableHead className="text-right">{language === 'en' ? 'Mortality (kg)' : 'Hao hụt (kg)'}</TableHead>
+                    <TableHead className="text-right">{language === 'en' ? 'Size (g)' : 'Kích thước (g)'}</TableHead>
+                    <TableHead className="text-right">{language === 'en' ? 'Count' : 'Số lượng'}</TableHead>
                     <TableHead>{language === 'en' ? 'Notes' : 'Ghi chú'}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -548,9 +549,10 @@ export default function PondDetailsPage() {
                           {transfer.destinationPondId}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">{transfer.biomassKg.toFixed(1)}</TableCell>
-                      <TableCell className="text-right">{transfer.mortalityKg.toFixed(1)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{transfer.notes || '-'}</TableCell>
+                      <TableCell className="text-right font-medium">{transfer.biomassKg > 0 ? transfer.biomassKg.toFixed(1) : '-'}</TableCell>
+                      <TableCell className="text-right">{transfer.shrimpSizeG ? `${transfer.shrimpSizeG.toFixed(1)}g` : '-'}</TableCell>
+                      <TableCell className="text-right">{transfer.shrimpCount ? transfer.shrimpCount.toLocaleString() : '-'}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground max-w-48 truncate">{transfer.notes || '-'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

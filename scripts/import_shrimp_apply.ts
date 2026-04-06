@@ -7,6 +7,7 @@ import {
   type ImportLogEntry,
   type ImportResult,
 } from '../server/services/shrimpImportService';
+import { parseTransferNote } from '../server/services/shrimpNormalizationService';
 import { db } from '../server/db';
 import {
   pondsTable,
@@ -15,7 +16,7 @@ import {
   pondTransfersTable,
   importLogsTable,
 } from '../shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 
 export async function applyImport(ponds: PondInfo[]): Promise<ImportResult> {
   const logs: ImportLogEntry[] = [];
@@ -247,4 +248,59 @@ export async function applyImport(ponds: PondInfo[]): Promise<ImportResult> {
     logs,
     conflicts,
   };
+}
+
+export async function enrichTransfersFromNotes(ponds: PondInfo[]): Promise<number> {
+  let enriched = 0;
+  
+  for (const pondInfo of ponds) {
+    for (const row of pondInfo.rows) {
+      if (!row.notes) continue;
+      const parsed = parseTransferNote(row.notes);
+      if (!parsed) continue;
+      
+      const existing = await db.select().from(pondTransfersTable).where(
+        and(
+          eq(pondTransfersTable.sourcePondId, pondInfo.pondId),
+          eq(pondTransfersTable.destinationPondId, parsed.destinationPondId),
+        )
+      );
+      
+      if (existing.length > 0) {
+        for (const transfer of existing) {
+          await db.update(pondTransfersTable)
+            .set({
+              biomassKg: parsed.biomassKg || transfer.biomassKg,
+              shrimpSizeG: parsed.shrimpSizeG,
+              shrimpCount: parsed.shrimpCount,
+              notes: `${row.notes} | DOC ${row.docCorrected}`,
+            })
+            .where(eq(pondTransfersTable.id, transfer.id));
+          enriched++;
+          console.log(`  Enriched transfer ${pondInfo.pondId}->${parsed.destinationPondId}: ${parsed.biomassKg}kg, size ${parsed.shrimpSizeG}g`);
+        }
+      } else {
+        try {
+          await db.insert(pondTransfersTable).values({
+            id: `transfer-${randomUUID()}`,
+            sourcePondId: pondInfo.pondId,
+            destinationPondId: parsed.destinationPondId,
+            biomassKg: parsed.biomassKg,
+            mortalityKg: 0,
+            shrimpSizeG: parsed.shrimpSizeG,
+            shrimpCount: parsed.shrimpCount,
+            notes: `${row.notes} | DOC ${row.docCorrected}`,
+            transferredBy: 'excel-import',
+            transferredAt: new Date(row.date),
+          });
+          enriched++;
+          console.log(`  Created transfer from notes: ${pondInfo.pondId}->${parsed.destinationPondId}: ${parsed.biomassKg}kg, size ${parsed.shrimpSizeG}g`);
+        } catch (err: any) {
+          console.log(`  Transfer from notes error: ${err.message}`);
+        }
+      }
+    }
+  }
+  
+  return enriched;
 }
