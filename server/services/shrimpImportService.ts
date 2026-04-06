@@ -437,7 +437,7 @@ export function parseAllFiles(filePaths: string[]): { ponds: PondInfo[]; summary
         }
         row.feedTypeCodes.forEach(c => {
           summary.allFeedTypes.add(c);
-          if (!c.startsWith('NO_') && c !== 'NO_0') {
+          if (!c.startsWith('NO_') && c !== 'FLAKES') {
             summary.unknownFeedTypes.add(c);
           }
         });

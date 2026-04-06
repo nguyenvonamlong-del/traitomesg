@@ -1,23 +1,13 @@
 const FEED_TYPE_MAP: Record<string, string> = {
-  'flakes': 'NO_0',
-  'plakes': 'NO_0',
-  'bột - de heus': 'NO_0',
-  'bột - winner flake': 'NO_0',
+  'flakes': 'FLAKES',
+  'plakes': 'FLAKES',
+  'bột - de heus': 'FLAKES',
+  'bột - winner flake': 'FLAKES',
   'no.0': 'NO_0',
   'no 0': 'NO_0',
   'số 0': 'NO_0',
   'so 0': 'NO_0',
   '0': 'NO_0',
-  'no.0,3': 'NO_03',
-  'no. 0,3': 'NO_03',
-  'no 0.3': 'NO_03',
-  'no 0,3': 'NO_03',
-  '0.3': 'NO_03',
-  '0,3': 'NO_03',
-  'no.0,5': 'NO_05',
-  'no. 0,5': 'NO_05',
-  '0,5': 'NO_05',
-  '0.5': 'NO_05',
   'no.1': 'NO_1',
   'no 1': 'NO_1',
   'số 1': 'NO_1',
@@ -29,92 +19,78 @@ const FEED_TYPE_MAP: Record<string, string> = {
   '2': 'NO_2',
   'no.3': 'NO_3',
   'no 3': 'NO_3',
+  'no 0.3': 'NO_3',
+  '0.3': 'NO_3',
   '3': 'NO_3',
   'no.4': 'NO_4',
   'no 4': 'NO_4',
   '4': 'NO_4',
+  'no.5': 'NO_5',
+  'no 5': 'NO_5',
+  '5': 'NO_5',
 };
+
+function resolveSingleToken(token: string): string | null {
+  const t = token.toLowerCase().trim();
+  if (!t) return null;
+
+  const direct = FEED_TYPE_MAP[t];
+  if (direct) return direct;
+
+  const noPrefix = t.replace(/^(no\.?\s*|số\s*)/, '');
+  if (noPrefix !== t && FEED_TYPE_MAP[noPrefix]) return FEED_TYPE_MAP[noPrefix];
+
+  return null;
+}
 
 export function parseFeedTypes(raw: string): string[] {
   if (!raw || raw.trim() === '') return [];
-  
+
   let input = raw.trim();
 
-  const percentPattern = /(\d+%)\s*([^+,]+)\s*\+\s*(\d+%)\s*([^+,]+)/;
+  const percentPattern = /(\d+%)\s*([^+,]+)\s*[+,]\s*(\d+%)\s*([^+,]+)/;
   const percentMatch = input.match(percentPattern);
   if (percentMatch) {
-    const parts = [percentMatch[2].trim(), percentMatch[4].trim()];
     const codes: Set<string> = new Set();
-    for (const p of parts) {
-      const sub = parseSingleFeedType(p);
-      sub.forEach(c => codes.add(c));
+    for (const part of [percentMatch[2].trim(), percentMatch[4].trim()]) {
+      const code = resolveSingleToken(part);
+      if (code) codes.add(code);
     }
-    return Array.from(codes);
+    if (codes.size > 0) return Array.from(codes);
   }
 
-  const directLower = input.toLowerCase().trim();
-  const directMatch = FEED_TYPE_MAP[directLower];
-  if (directMatch) return [directMatch];
+  const tokens = input.split(/[+,]/).map(t => t.trim()).filter(t => t !== '');
 
-  const noPrefix = directLower.replace(/^(no\.?\s*|số\s*)/, '');
-  if (FEED_TYPE_MAP[noPrefix]) return [FEED_TYPE_MAP[noPrefix]];
+  if (tokens.length === 1) {
+    const code = resolveSingleToken(tokens[0]);
+    if (code) return [code];
+    return [tokens[0]];
+  }
 
-  const parts = input.split(/\+/).map(p => p.trim()).filter(p => p !== '');
+  let prefix = '';
+  const firstLower = tokens[0].toLowerCase().trim();
+  const prefixMatch = firstLower.match(/^(no\.?\s*|số\s*|flakes\s*\+?\s*|plakes\s*\+?\s*)/i);
+  if (prefixMatch) {
+    const firstCode = resolveSingleToken(tokens[0]);
+    if (firstCode) prefix = '';
+  }
 
   const codes: Set<string> = new Set();
-  for (const part of parts) {
-    const sub = parseSingleFeedType(part);
-    sub.forEach(c => codes.add(c));
-  }
-  return Array.from(codes);
-}
-
-function parseSingleFeedType(raw: string): string[] {
-  const lower = raw.toLowerCase().trim();
-
-  const direct = FEED_TYPE_MAP[lower];
-  if (direct) return [direct];
-
-  const noPrefix = lower.replace(/^(no\.?\s*|số\s*)/, '');
-  if (FEED_TYPE_MAP[noPrefix]) return [FEED_TYPE_MAP[noPrefix]];
-
-  const noPrefixDot = noPrefix.replace(',', '.');
-  if (FEED_TYPE_MAP[noPrefixDot]) return [FEED_TYPE_MAP[noPrefixDot]];
-
-  const commaListMatch = lower.match(/^(?:no\.?\s*)([\d.,]+)\s*,\s*(\d+)$/);
-  if (commaListMatch) {
-    const first = commaListMatch[1].replace(',', '.');
-    const second = commaListMatch[2];
-    const codes: string[] = [];
-    const k1 = FEED_TYPE_MAP[first] || FEED_TYPE_MAP['no.' + first] || FEED_TYPE_MAP[first.replace('.', ',')];
-    if (k1) codes.push(k1);
-    const k2 = FEED_TYPE_MAP[second];
-    if (k2) codes.push(k2);
-    if (codes.length > 0) return codes;
-  }
-
-  const multiNum = lower.match(/(?:no\.?\s*)?([\d,\.]+)\s*[+]\s*([\d,\.]+)/);
-  if (multiNum) {
-    const codes: string[] = [];
-    for (const n of [multiNum[1], multiNum[2]]) {
-      const norm = n.replace(',', '.');
-      const key = FEED_TYPE_MAP[norm] || FEED_TYPE_MAP['no.' + norm] || FEED_TYPE_MAP[n];
-      if (key) codes.push(key);
+  for (const token of tokens) {
+    const code = resolveSingleToken(token);
+    if (code) {
+      codes.add(code);
+    } else {
+      const withPrefix = resolveSingleToken('no.' + token.trim());
+      if (withPrefix) {
+        codes.add(withPrefix);
+      } else {
+        codes.add(token.trim());
+      }
     }
-    if (codes.length > 0) return codes;
   }
 
-  const cleanedComma = lower.replace(/^[,\s]+/, '').replace(/[,\s]+$/, '');
-  if (cleanedComma !== lower) {
-    const fromCleaned = FEED_TYPE_MAP[cleanedComma] || FEED_TYPE_MAP['0.' + cleanedComma] || FEED_TYPE_MAP['0,' + cleanedComma];
-    if (fromCleaned) return [fromCleaned];
-  }
-
-  for (const [key, code] of Object.entries(FEED_TYPE_MAP)) {
-    if (lower.includes(key) && key.length > 1) return [code];
-  }
-
-  return [raw.trim()];
+  return Array.from(codes);
 }
 
 const STATUS_MAP: Record<string, string> = {
@@ -162,7 +138,7 @@ export function parseVietnameseNumber(val: any): number | null {
 
   const normalized = str.replace(/,/g, '.');
   const cleaned = normalized.replace(/[^\d.\-]/g, '');
-  
+
   const n = Number(cleaned);
   return isNaN(n) ? null : n;
 }
@@ -195,7 +171,7 @@ const TRANSFER_CHAINS: Record<string, { sources: string[]; traceToOriginal: stri
   'B4': { sources: ['B2'], traceToOriginal: 'B2' },
   'D2': { sources: ['F2', 'F3', 'F4'], traceToOriginal: 'F2' },
   'B6': { sources: ['D2'], traceToOriginal: 'F2' },
-  'D4': { sources: ['F1', 'F3'], traceToOriginal: 'F1' },
+  'D4': { sources: ['F1', 'F2', 'F3'], traceToOriginal: 'F1' },
   'D1': { sources: ['D4'], traceToOriginal: 'F1' },
 };
 
