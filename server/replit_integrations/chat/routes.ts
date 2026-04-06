@@ -2,25 +2,33 @@ import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { chatStorage } from "./storage";
 import { storage } from "../../storage";
-import type { Pond, DailyReportData } from "@shared/schema";
+import type { Pond, DailyReportData, PondTransfer } from "@shared/schema";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-// Calculate biomass using the same formula as the dashboard Feed & Mortality Summary
-// Net Biomass = (Food Amount × Number of Feeds) - Mortality
-function calculateBiomass(pondReports: DailyReportData[]): { biomass: number; totalFood: number; totalMortality: number } {
-  if (pondReports.length === 0) {
-    return { biomass: 0, totalFood: 0, totalMortality: 0 };
-  }
-
+function calculateBiomass(
+  pondId: string,
+  pondReports: DailyReportData[],
+  transfers: PondTransfer[],
+  harvests: { pondId: string; amountKg: number }[]
+): { biomass: number; totalFood: number; totalMortality: number; transferIn: number; transferOut: number; totalHarvested: number } {
   const totalFood = pondReports.reduce((sum, r) => sum + r.foodAmount, 0);
   const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
-  const netBiomass = totalFood - totalMortality;
+  const transferIn = transfers
+    .filter(t => t.destinationPondId === pondId && t.biomassKg > 0)
+    .reduce((sum, t) => sum + Math.max(0, t.biomassKg - (t.mortalityKg || 0)), 0);
+  const transferOut = transfers
+    .filter(t => t.sourcePondId === pondId && t.biomassKg > 0)
+    .reduce((sum, t) => sum + t.biomassKg, 0);
+  const totalHarvested = harvests
+    .filter(h => h.pondId === pondId)
+    .reduce((sum, h) => sum + h.amountKg, 0);
+  const biomass = totalFood - totalMortality + transferIn - transferOut - totalHarvested;
 
-  return { biomass: netBiomass, totalFood, totalMortality };
+  return { biomass, totalFood, totalMortality, transferIn, transferOut, totalHarvested };
 }
 
 async function getFarmDataContext(): Promise<string> {
@@ -28,12 +36,13 @@ async function getFarmDataContext(): Promise<string> {
     const ponds = await storage.getPonds();
     const dailyReports = await storage.getDailyReports();
     const alerts = await storage.getAlerts();
+    const transfers = await storage.getPondTransfers();
+    const harvests = await storage.getHarvests();
 
     if (ponds.length === 0) {
       return "No ponds have been created yet in the system.";
     }
 
-    // Build pond summary with latest daily report data
     const pondSummaries = ponds.map((pond: Pond) => {
       const pondReports = dailyReports
         .filter((r: DailyReportData) => r.pondId === pond.pondId)
@@ -42,13 +51,13 @@ async function getFarmDataContext(): Promise<string> {
         );
       
       const latestReport = pondReports[0];
-      const biomassData = calculateBiomass(pondReports);
+      const biomassData = calculateBiomass(pond.pondId, pondReports, transfers, harvests);
       
       let summary = `Pond ${pond.pondId} (Zone: ${pond.groupZone}): Status=${pond.status}, Shrimp Type=${pond.shrimpType || 'N/A'}, Active=${pond.isActive}`;
       
       if (latestReport) {
         summary += `, Latest Report (${latestReport.date}): DOC=${latestReport.doc}, Size=${latestReport.sizeG?.toFixed(1) || 'N/A'}g, ADG=${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/day, Feed=${latestReport.foodAmount}kg, Temperature=${latestReport.temperature}°C, pH=${latestReport.pH}, DO=${latestReport.dissolvedOxygen}mg/L, Daily Mortality=${latestReport.mortalityKg}kg`;
-        summary += `, Net Biomass=${biomassData.biomass.toFixed(1)}kg, Total Food Fed=${biomassData.totalFood.toFixed(1)}kg, Total Mortality=${biomassData.totalMortality.toFixed(2)}kg`;
+        summary += `, Net Biomass=${biomassData.biomass.toFixed(1)}kg (Food=${biomassData.totalFood.toFixed(1)}, Mortality=${biomassData.totalMortality.toFixed(2)}, TransferIn=${biomassData.transferIn.toFixed(1)}, TransferOut=${biomassData.transferOut.toFixed(1)}, Harvested=${biomassData.totalHarvested.toFixed(1)})`;
         if (latestReport.healthStatus) {
           summary += `, Health=${latestReport.healthStatus}`;
         }
@@ -59,28 +68,29 @@ async function getFarmDataContext(): Promise<string> {
       return summary;
     });
 
-    // Get open alerts
     const openAlerts = alerts.filter(a => a.status === 'OPEN' || a.status === 'INVESTIGATING');
     const alertSummary = openAlerts.length > 0 
       ? `\n\nActive Alerts (${openAlerts.length}):\n${openAlerts.map(a => `- ${a.severity} alert for Pond ${a.pondId}: ${a.type} - ${a.message}`).join('\n')}`
       : '\n\nNo active alerts.';
 
-    // Calculate farm totals
     const activePonds = ponds.filter((p: Pond) => p.isActive);
     
-    // Calculate total biomass across all active ponds
     let totalBiomass = 0;
     for (const pond of activePonds) {
       const pondReports = dailyReports.filter((r: DailyReportData) => r.pondId === pond.pondId);
-      const biomassData = calculateBiomass(pondReports);
+      const biomassData = calculateBiomass(pond.pondId, pondReports, transfers, harvests);
       totalBiomass += biomassData.biomass;
     }
+
+    const transferSummary = transfers.filter(t => t.biomassKg > 0).length > 0
+      ? `\n\nTransfer Records: ${transfers.filter(t => t.biomassKg > 0).map(t => `${t.sourcePondId}->${t.destinationPondId}: ${t.biomassKg}kg${t.shrimpSizeG ? ` (size ${t.shrimpSizeG}g)` : ''}`).join(', ')}`
+      : '';
 
     return `CURRENT FARM DATA (${new Date().toISOString().split('T')[0]}):
 
 Total Ponds: ${ponds.length} (${activePonds.length} active)
 Total Estimated Biomass: ${totalBiomass.toFixed(2)} kg
-
+${transferSummary}
 POND DETAILS:
 ${pondSummaries.join('\n')}
 ${alertSummary}`;
@@ -101,12 +111,12 @@ You have access to real-time farm data that will be provided with each conversat
 Key metrics to understand:
 - DOC (Days of Culture): Days since shrimp were stocked
 - ADG (Average Daily Growth): Growth rate in grams per day
-- Net Biomass: Calculated as (Total Food Fed) - (Total Mortality) in kg
+- Net Biomass: Calculated as Food Fed - Mortality + Transfer In - Transfer Out - Harvested (in kg). Transfers deduct from the source pond and add to the destination pond.
 - DO (Dissolved Oxygen): Should be above 4 mg/L
 - pH: Ideal range is 7.5-8.5
 - Temperature: Optimal is 28-32°C for most shrimp species
 
-When asked about biomass for a specific pond, provide the Net Biomass from the farm data. Net Biomass = (Food Amount × Number of Feeds) - Total Mortality.
+When asked about biomass for a specific pond, provide the Net Biomass from the farm data. Net Biomass = Food Fed - Mortality + Transfer In - Transfer Out - Harvested.
 
 Always provide practical, actionable advice. If data is missing, acknowledge it and suggest what data should be collected.`;
 

@@ -48,7 +48,7 @@ function getDateRange(preset: string, startDate: string, endDate: string) {
 
 export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMortalitySummaryProps) {
   const { language } = useLanguage();
-  const { dailyReports: allDailyReports, harvests: allHarvests } = useAppData();
+  const { dailyReports: allDailyReports, harvests: allHarvests, pondTransfers: allTransfers } = useAppData();
   const [datePreset, setDatePreset] = useState<'last7' | 'last30' | 'last90' | 'custom'>('last30');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -93,28 +93,57 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
     });
   }, [harvests, dateRange]);
 
+  const transfers = useMemo(() => {
+    let filtered = allTransfers;
+    if (pondId) {
+      filtered = allTransfers.filter(t => t.sourcePondId === pondId || t.destinationPondId === pondId);
+    }
+    return filtered.filter(t => {
+      const transferDate = t.transferredAt.split('T')[0];
+      return (!dateRange.start || transferDate >= dateRange.start) &&
+             (!dateRange.end || transferDate <= dateRange.end);
+    });
+  }, [allTransfers, pondId, dateRange]);
+
   const summary = useMemo(() => {
-    const pondMap = new Map<string, { totalFood: number; totalMortality: number; totalBiomass: number; totalHarvested: number }>();
+    const pondMap = new Map<string, { totalFood: number; totalMortality: number; totalBiomass: number; totalHarvested: number; transferIn: number; transferOut: number }>();
+
+    const getOrCreate = (id: string) => {
+      if (!pondMap.has(id)) {
+        pondMap.set(id, { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0, transferIn: 0, transferOut: 0 });
+      }
+      return pondMap.get(id)!;
+    };
 
     filteredReports.forEach((r) => {
-      const existing = pondMap.get(r.pondId) || { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0 };
+      const existing = getOrCreate(r.pondId);
       existing.totalFood += r.foodAmount;
       existing.totalMortality += r.mortalityKg;
-      existing.totalBiomass += r.foodAmount - r.mortalityKg;
-      pondMap.set(r.pondId, existing);
     });
 
     filteredHarvests.forEach((h) => {
-      const existing = pondMap.get(h.pondId);
-      if (existing) {
-        existing.totalHarvested += h.amountKg;
+      const existing = getOrCreate(h.pondId);
+      existing.totalHarvested += h.amountKg;
+    });
+
+    transfers.forEach((t) => {
+      if (t.biomassKg > 0) {
+        const src = getOrCreate(t.sourcePondId);
+        src.transferOut += t.biomassKg;
+        const netReceived = Math.max(0, t.biomassKg - (t.mortalityKg || 0));
+        const dst = getOrCreate(t.destinationPondId);
+        dst.transferIn += netReceived;
       }
     });
+
+    for (const [, data] of pondMap) {
+      data.totalBiomass = data.totalFood - data.totalMortality + data.transferIn - data.transferOut - data.totalHarvested;
+    }
 
     return Array.from(pondMap.entries())
       .map(([pondId, data]) => ({ pondId, ...data }))
       .sort((a, b) => a.pondId.localeCompare(b.pondId));
-  }, [filteredReports, filteredHarvests]);
+  }, [filteredReports, filteredHarvests, transfers]);
 
   const grandTotals = useMemo(() => {
     return summary.reduce(
@@ -123,8 +152,10 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
         totalMortality: acc.totalMortality + row.totalMortality,
         totalBiomass: acc.totalBiomass + row.totalBiomass,
         totalHarvested: acc.totalHarvested + row.totalHarvested,
+        transferIn: acc.transferIn + row.transferIn,
+        transferOut: acc.transferOut + row.transferOut,
       }),
-      { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0 }
+      { totalFood: 0, totalMortality: 0, totalBiomass: 0, totalHarvested: 0, transferIn: 0, transferOut: 0 }
     );
   }, [summary]);
 
@@ -137,7 +168,7 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
               {language === 'en' ? 'Feed, Mortality, Biomass, & Harvested Summary' : 'Tóm tắt Thức ăn, Hao hụt, Sinh khối & Thu hoạch'}
             </CardTitle>
             <CardDescription>
-              {language === 'en' ? 'Total Food = (Food Amount × Number of Feeds) - Mortality' : 'Tổng thức ăn = (Lượng thức ăn × Số lần cho ăn) - Hao hụt'}
+              {language === 'en' ? 'Net Biomass = Food Fed - Mortality + Transfer In - Transfer Out - Harvested' : 'Sinh khối ròng = Thức ăn - Hao hụt + Chuyển vào - Chuyển ra - Thu hoạch'}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -189,46 +220,60 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
             <TableHeader>
               <TableRow>
                 <TableHead>Pond ID</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Total Food Fed' : 'Tổng thức ăn'}</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Total Mortality' : 'Tổng hao hụt'}</TableHead>
+                <TableHead className="text-right">{language === 'en' ? 'Food Fed' : 'Thức ăn'}</TableHead>
+                <TableHead className="text-right">{language === 'en' ? 'Mortality' : 'Hao hụt'}</TableHead>
+                <TableHead className="text-right text-green-600 dark:text-green-400">{language === 'en' ? 'Transfer In' : 'Chuyển vào'}</TableHead>
+                <TableHead className="text-right text-orange-600 dark:text-orange-400">{language === 'en' ? 'Transfer Out' : 'Chuyển ra'}</TableHead>
+                <TableHead className="text-right">{language === 'en' ? 'Harvested' : 'Thu hoạch'}</TableHead>
                 <TableHead className="text-right">{language === 'en' ? 'Net Biomass' : 'Sinh khối ròng'}</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Total Harvested' : 'Tổng thu hoạch'}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {summary.map((row) => (
                 <TableRow key={row.pondId}>
                   <TableCell className="font-medium">{row.pondId}</TableCell>
-                  <TableCell className="text-right">{row.totalFood.toFixed(1)} kg</TableCell>
+                  <TableCell className="text-right">{row.totalFood.toFixed(1)}</TableCell>
                   <TableCell className={`text-right ${row.totalMortality > 10 ? 'text-destructive font-medium' : ''}`}>
-                    {row.totalMortality.toFixed(2)} kg
+                    {row.totalMortality.toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right">{row.totalBiomass.toFixed(1)} kg</TableCell>
+                  <TableCell className="text-right text-green-600 dark:text-green-400">
+                    {row.transferIn > 0 ? `+${row.transferIn.toFixed(1)}` : '-'}
+                  </TableCell>
+                  <TableCell className="text-right text-orange-600 dark:text-orange-400">
+                    {row.transferOut > 0 ? `-${row.transferOut.toFixed(1)}` : '-'}
+                  </TableCell>
                   <TableCell className="text-right">
                     {row.totalHarvested > 0 ? (
                       <Badge variant="secondary" className="text-xs">
                         <ShrimpIcon className="h-3 w-3 mr-1" />
-                        {row.totalHarvested.toFixed(1)} kg
+                        {row.totalHarvested.toFixed(1)}
                       </Badge>
                     ) : '-'}
                   </TableCell>
+                  <TableCell className="text-right font-medium">{row.totalBiomass.toFixed(1)} kg</TableCell>
                 </TableRow>
               ))}
               <TableRow className="bg-muted/50 font-medium">
                 <TableCell>{language === 'en' ? 'Grand Total' : 'Tổng cộng'}</TableCell>
-                <TableCell className="text-right">{grandTotals.totalFood.toFixed(1)} kg</TableCell>
+                <TableCell className="text-right">{grandTotals.totalFood.toFixed(1)}</TableCell>
                 <TableCell className={`text-right ${grandTotals.totalMortality > 30 ? 'text-destructive' : ''}`}>
-                  {grandTotals.totalMortality.toFixed(2)} kg
+                  {grandTotals.totalMortality.toFixed(2)}
                 </TableCell>
-                <TableCell className="text-right">{grandTotals.totalBiomass.toFixed(1)} kg</TableCell>
+                <TableCell className="text-right text-green-600 dark:text-green-400">
+                  {grandTotals.transferIn > 0 ? `+${grandTotals.transferIn.toFixed(1)}` : '-'}
+                </TableCell>
+                <TableCell className="text-right text-orange-600 dark:text-orange-400">
+                  {grandTotals.transferOut > 0 ? `-${grandTotals.transferOut.toFixed(1)}` : '-'}
+                </TableCell>
                 <TableCell className="text-right">
                   {grandTotals.totalHarvested > 0 ? (
                     <Badge variant="secondary" className="text-xs">
                       <ShrimpIcon className="h-3 w-3 mr-1" />
-                      {grandTotals.totalHarvested.toFixed(1)} kg
+                      {grandTotals.totalHarvested.toFixed(1)}
                     </Badge>
                   ) : '-'}
                 </TableCell>
+                <TableCell className="text-right">{grandTotals.totalBiomass.toFixed(1)} kg</TableCell>
               </TableRow>
             </TableBody>
           </Table>
