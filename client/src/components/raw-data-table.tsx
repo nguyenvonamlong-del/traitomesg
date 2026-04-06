@@ -136,8 +136,8 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
         r.dissolvedOxygen.toFixed(1),
         r.temperature.toFixed(1),
         r.pH.toFixed(2),
-        r.treatments?.length || 0,
-        r.supplements?.length || 0,
+        r.treatments?.map((t: any) => `${t.typeName || t.typeKey || ''}${t.dosage ? ` ${t.dosage}${t.unit ? t.unit : ''}` : ''}`).join(', ') || '',
+        r.supplements?.map((s: any) => `${s.typeName || s.typeKey || ''}${s.dosage ? ` ${s.dosage}${s.unit ? s.unit : ''}` : ''}`).join(', ') || '',
       ].join('\t');
     });
     const data = [headers.join('\t'), ...rows].join('\n');
@@ -266,18 +266,26 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
                       <TableCell>{report.pH.toFixed(2)}</TableCell>
                       <TableCell>
                         {report.treatments?.length ? (
-                          <Badge variant="outline" className="text-xs">
-                            <Pill className="h-3 w-3 mr-1" />
-                            {report.treatments.length}
-                          </Badge>
+                          <div className="flex flex-col gap-0.5">
+                            {report.treatments.map((t: { typeKey?: string; typeName?: string; dosage?: number; unit?: string }, i: number) => (
+                              <span key={i} className="text-xs whitespace-nowrap">
+                                {t.typeName || t.typeKey || '?'}
+                                {t.dosage ? ` ${t.dosage}${t.unit ? ` ${t.unit}` : ''}` : ''}
+                              </span>
+                            ))}
+                          </div>
                         ) : '-'}
                       </TableCell>
                       <TableCell>
                         {report.supplements?.length ? (
-                          <Badge variant="outline" className="text-xs">
-                            <Sparkles className="h-3 w-3 mr-1" />
-                            {report.supplements.length}
-                          </Badge>
+                          <div className="flex flex-col gap-0.5">
+                            {report.supplements.map((s: { typeKey?: string; typeName?: string; dosage?: number; unit?: string }, i: number) => (
+                              <span key={i} className="text-xs whitespace-nowrap">
+                                {s.typeName || s.typeKey || '?'}
+                                {s.dosage ? ` ${s.dosage}${s.unit ? ` ${s.unit}` : ''}` : ''}
+                              </span>
+                            ))}
+                          </div>
                         ) : '-'}
                       </TableCell>
                     </TableRow>

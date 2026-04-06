@@ -424,21 +424,39 @@ export default function PondDetailsPage() {
       </Dialog>
 
       {/* Pond Info & Sensor Cards */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-4">
-            <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Waves className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t('ponds.size')}</p>
-              <p className="text-xl font-bold">{pond.sizeM2} m²</p>
-            </div>
-          </CardContent>
-        </Card>
+      {(() => {
+        const latestReport = reports.length > 0 ? reports.reduce((a, b) => a.doc > b.doc ? a : b) : null;
+        const temp = sensor?.temperature ?? latestReport?.temperature ?? null;
+        const doVal = sensor?.dissolvedOxygen ?? latestReport?.dissolvedOxygen ?? null;
+        const phVal = sensor?.pH ?? latestReport?.pH ?? null;
+        const latestDOC = latestReport?.doc ?? null;
+        const latestSize = latestReport?.sizeG ?? null;
+        return (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <Card>
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Waves className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{t('ponds.size')}</p>
+                  <p className="text-xl font-bold">{pond.sizeM2} m²</p>
+                </div>
+              </CardContent>
+            </Card>
 
-        {sensor && (
-          <>
+            <Card>
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="h-12 w-12 rounded-lg bg-violet-500/10 flex items-center justify-center">
+                  <Calendar className="h-6 w-6 text-violet-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">DOC</p>
+                  <p className="text-xl font-bold">{latestDOC !== null ? latestDOC : '-'}</p>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardContent className="p-4 flex items-center gap-4">
                 <div className="h-12 w-12 rounded-lg bg-orange-500/10 flex items-center justify-center">
@@ -446,7 +464,7 @@ export default function PondDetailsPage() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">{t('metrics.temperature')}</p>
-                  <p className="text-xl font-bold">{sensor.temperature.toFixed(1)}°C</p>
+                  <p className="text-xl font-bold">{temp !== null && temp > 0 ? `${temp.toFixed(1)}°C` : '-'}</p>
                 </div>
               </CardContent>
             </Card>
@@ -458,7 +476,7 @@ export default function PondDetailsPage() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">{t('metrics.dissolvedOxygen')}</p>
-                  <p className="text-xl font-bold">{sensor.dissolvedOxygen.toFixed(1)} mg/L</p>
+                  <p className="text-xl font-bold">{doVal !== null && doVal > 0 ? `${doVal.toFixed(1)} mg/L` : '-'}</p>
                 </div>
               </CardContent>
             </Card>
@@ -470,13 +488,13 @@ export default function PondDetailsPage() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">{t('metrics.pH')}</p>
-                  <p className="text-xl font-bold">{sensor.pH.toFixed(2)}</p>
+                  <p className="text-xl font-bold">{phVal !== null && phVal > 0 ? phVal.toFixed(2) : '-'}</p>
                 </div>
               </CardContent>
             </Card>
-          </>
-        )}
-      </div>
+          </div>
+        );
+      })()}
 
       {/* Trending Analysis - Using shared component */}
       <TrendingAnalysisChart
@@ -491,6 +509,56 @@ export default function PondDetailsPage() {
         showPondColumn={false}
         defaultOpen={true}
       />
+
+      {/* Transfer History */}
+      {transfers.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5" />
+              {language === 'en' ? 'Transfer History' : 'Lịch sử chuyển ao'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{language === 'en' ? 'Date' : 'Ngày'}</TableHead>
+                    <TableHead>{language === 'en' ? 'From' : 'Từ ao'}</TableHead>
+                    <TableHead>{language === 'en' ? 'To' : 'Đến ao'}</TableHead>
+                    <TableHead className="text-right">{language === 'en' ? 'Biomass (kg)' : 'Sinh khối (kg)'}</TableHead>
+                    <TableHead className="text-right">{language === 'en' ? 'Mortality (kg)' : 'Hao hụt (kg)'}</TableHead>
+                    <TableHead>{language === 'en' ? 'Notes' : 'Ghi chú'}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {transfers
+                    .sort((a, b) => new Date(b.transferredAt).getTime() - new Date(a.transferredAt).getTime())
+                    .map((transfer) => (
+                    <TableRow key={transfer.id} data-testid={`row-transfer-${transfer.id}`}>
+                      <TableCell className="text-muted-foreground">{transfer.transferredAt.split('T')[0]}</TableCell>
+                      <TableCell>
+                        <Badge variant={transfer.sourcePondId === pondId ? 'default' : 'outline'}>
+                          {transfer.sourcePondId}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={transfer.destinationPondId === pondId ? 'default' : 'outline'}>
+                          {transfer.destinationPondId}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">{transfer.biomassKg.toFixed(1)}</TableCell>
+                      <TableCell className="text-right">{transfer.mortalityKg.toFixed(1)}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{transfer.notes || '-'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Raw Data Table - Using shared component */}
       <RawDataTable 

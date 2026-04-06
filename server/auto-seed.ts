@@ -152,6 +152,23 @@ async function seedNewCatalogs() {
       ]);
     }
 
+    const farmFeedTypes = [
+      { key: "Flakes", nameEn: "Flakes", nameVi: "Flakes", protein: 42, description: "Starter flake feed for PL stage" },
+      { key: "No.0", nameEn: "No.0", nameVi: "No.0", protein: 40, description: "Starter feed size 0" },
+      { key: "No.1", nameEn: "No.1", nameVi: "No.1", protein: 38, description: "Early growth feed size 1" },
+      { key: "No.2", nameEn: "No.2", nameVi: "No.2", protein: 36, description: "Grower feed size 2" },
+      { key: "No.3", nameEn: "No.3", nameVi: "No.3", protein: 34, description: "Grower feed size 3" },
+      { key: "No.4", nameEn: "No.4", nameVi: "No.4", protein: 32, description: "Finisher feed size 4" },
+      { key: "No.5", nameEn: "No.5", nameVi: "No.5", protein: 30, description: "Finisher feed size 5" },
+    ];
+    const existingFeeds = await db.select().from(feedTypesTable);
+    const existingFeedKeys = new Set(existingFeeds.map(f => f.key));
+    const missingFeeds = farmFeedTypes.filter(f => !existingFeedKeys.has(f.key));
+    if (missingFeeds.length > 0) {
+      console.log(`Seeding ${missingFeeds.length} missing feed types...`);
+      await db.insert(feedTypesTable).values(missingFeeds);
+    }
+
     const farmTreatments = [
       { key: "TIPTOPP_POND", nameEn: "Tiptopp Pond", nameVi: "Tiptopp Pond", category: "Water Treatment", description: "Water treatment product" },
       { key: "PSB", nameEn: "PSB", nameVi: "PSB", category: "Probiotic", description: "Photosynthetic bacteria" },

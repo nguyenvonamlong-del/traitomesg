@@ -97,21 +97,22 @@ export default function InventoryPage() {
   }, [filteredReports, feedTypes, language]);
 
   const treatmentUsage = useMemo(() => {
-    const usage: Record<string, { typeKey: string; name: string; totalAmount: number; applicationCount: number }> = {};
+    const usage: Record<string, { typeKey: string; name: string; totalAmount: number; applicationCount: number; unit: string }> = {};
     
     filteredReports.forEach(report => {
       if (report.treatments) {
-        report.treatments.forEach((treatment: { typeKey?: string; amount?: number }) => {
+        report.treatments.forEach((treatment: { typeKey?: string; typeName?: string; dosage?: number; unit?: string }) => {
           const typeKey = treatment.typeKey || 'unknown';
           const treatmentType = treatmentTypes.find(t => t.key === typeKey);
           const name = treatmentType 
             ? (language === 'en' ? treatmentType.nameEn : treatmentType.nameVi)
-            : typeKey;
+            : (treatment.typeName || typeKey);
+          const unit = treatment.unit || '';
           
           if (!usage[typeKey]) {
-            usage[typeKey] = { typeKey, name, totalAmount: 0, applicationCount: 0 };
+            usage[typeKey] = { typeKey, name, totalAmount: 0, applicationCount: 0, unit };
           }
-          usage[typeKey].totalAmount += treatment.amount || 0;
+          usage[typeKey].totalAmount += treatment.dosage || 0;
           usage[typeKey].applicationCount += 1;
         });
       }
@@ -121,21 +122,22 @@ export default function InventoryPage() {
   }, [filteredReports, treatmentTypes, language]);
 
   const supplementUsage = useMemo(() => {
-    const usage: Record<string, { typeKey: string; name: string; totalAmount: number; applicationCount: number }> = {};
+    const usage: Record<string, { typeKey: string; name: string; totalAmount: number; applicationCount: number; unit: string }> = {};
     
     filteredReports.forEach(report => {
       if (report.supplements) {
-        report.supplements.forEach((supplement: { typeKey?: string; amount?: number }) => {
+        report.supplements.forEach((supplement: { typeKey?: string; typeName?: string; dosage?: number; unit?: string }) => {
           const typeKey = supplement.typeKey || 'unknown';
           const supplementType = supplementTypes.find(s => s.key === typeKey);
           const name = supplementType 
             ? (language === 'en' ? supplementType.nameEn : supplementType.nameVi)
-            : typeKey;
+            : (supplement.typeName || typeKey);
+          const unit = supplement.unit || '';
           
           if (!usage[typeKey]) {
-            usage[typeKey] = { typeKey, name, totalAmount: 0, applicationCount: 0 };
+            usage[typeKey] = { typeKey, name, totalAmount: 0, applicationCount: 0, unit };
           }
-          usage[typeKey].totalAmount += supplement.amount || 0;
+          usage[typeKey].totalAmount += supplement.dosage || 0;
           usage[typeKey].applicationCount += 1;
         });
       }
@@ -392,6 +394,7 @@ export default function InventoryPage() {
                     <TableRow>
                       <TableHead>{language === 'en' ? 'Treatment Type' : 'Loại Điều Trị'}</TableHead>
                       <TableHead className="text-right">{language === 'en' ? 'Total Amount' : 'Tổng Số Lượng'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Unit' : 'Đơn Vị'}</TableHead>
                       <TableHead className="text-right">{language === 'en' ? 'Applications' : 'Số Lần Áp Dụng'}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -400,6 +403,7 @@ export default function InventoryPage() {
                       <TableRow key={item.typeKey} data-testid={`row-treatment-${item.typeKey}`}>
                         <TableCell className="font-medium">{item.name}</TableCell>
                         <TableCell className="text-right">{item.totalAmount.toFixed(2)}</TableCell>
+                        <TableCell>{item.unit}</TableCell>
                         <TableCell className="text-right">{item.applicationCount}</TableCell>
                       </TableRow>
                     ))}
@@ -424,6 +428,7 @@ export default function InventoryPage() {
                     <TableRow>
                       <TableHead>{language === 'en' ? 'Supplement Type' : 'Loại Bổ Sung'}</TableHead>
                       <TableHead className="text-right">{language === 'en' ? 'Total Amount' : 'Tổng Số Lượng'}</TableHead>
+                      <TableHead>{language === 'en' ? 'Unit' : 'Đơn Vị'}</TableHead>
                       <TableHead className="text-right">{language === 'en' ? 'Applications' : 'Số Lần Áp Dụng'}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -432,6 +437,7 @@ export default function InventoryPage() {
                       <TableRow key={item.typeKey} data-testid={`row-supplement-${item.typeKey}`}>
                         <TableCell className="font-medium">{item.name}</TableCell>
                         <TableCell className="text-right">{item.totalAmount.toFixed(2)}</TableCell>
+                        <TableCell>{item.unit}</TableCell>
                         <TableCell className="text-right">{item.applicationCount}</TableCell>
                       </TableRow>
                     ))}
