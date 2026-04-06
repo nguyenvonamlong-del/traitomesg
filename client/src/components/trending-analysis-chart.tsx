@@ -89,7 +89,7 @@ export function TrendingAnalysisChart({
   const [selectedTreatments, setSelectedTreatments] = useState<string[]>([]);
   const [selectedSupplements, setSelectedSupplements] = useState<string[]>([]);
   const [showDiagnoses, setShowDiagnoses] = useState(true);
-  const [datePreset, setDatePreset] = useState<'last7' | 'last30' | 'last90' | 'custom'>('last30');
+  const [datePreset, setDatePreset] = useState<'all' | 'last7' | 'last30' | 'last90' | 'custom'>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -180,10 +180,30 @@ export function TrendingAnalysisChart({
           }
         }
       });
+
+      if (selectedTreatments.length > 0) {
+        const treatments = (report as any).treatments as Array<{ typeKey: string; dosage?: number }> || [];
+        selectedTreatments.forEach((treatKey) => {
+          const match = treatments.find((t) => t.typeKey === treatKey);
+          if (match && match.dosage) {
+            entry[`${report.pondId}_treat_${treatKey}`] = match.dosage;
+          }
+        });
+      }
+
+      if (selectedSupplements.length > 0) {
+        const supplements = (report as any).supplements as Array<{ typeKey: string; dosage?: number }> || [];
+        selectedSupplements.forEach((suppKey) => {
+          const match = supplements.find((s) => s.typeKey === suppKey);
+          if (match && match.dosage) {
+            entry[`${report.pondId}_supp_${suppKey}`] = match.dosage;
+          }
+        });
+      }
     });
 
     return Array.from(docMap.values()).sort((a, b) => a.doc - b.doc);
-  }, [filteredReports, selectedMetrics, harvestsByPondDate]);
+  }, [filteredReports, selectedMetrics, selectedTreatments, selectedSupplements, harvestsByPondDate]);
 
   const relevantDiagnoses = useMemo(() => {
     if (selectedDiagnoses.length === 0) return [];
@@ -358,6 +378,14 @@ export function TrendingAnalysisChart({
               {language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}
             </span>
             <div className="flex gap-1">
+              <Badge
+                variant={datePreset === 'all' ? 'default' : 'outline'}
+                className="cursor-pointer"
+                onClick={() => setDatePreset('all')}
+                data-testid="badge-trend-all"
+              >
+                {language === 'en' ? 'All' : 'Tất cả'}
+              </Badge>
               {(['last7', 'last30', 'last90'] as const).map((preset) => (
                 <Badge
                   key={preset}
@@ -429,19 +457,59 @@ export function TrendingAnalysisChart({
                   }}
                 />
                 <Legend />
-                {selectedPonds.flatMap((pondId, pondIndex) =>
-                  selectedMetrics.map((metric, metricIndex) => (
-                    <Line
-                      key={`${pondId}_${metric}`}
-                      type="monotone"
-                      dataKey={`${pondId}_${metric}`}
-                      name={`${pondId} - ${metrics.find((m) => m.key === metric)?.label || metric}`}
-                      stroke={CHART_COLORS[(pondIndex + metricIndex) % CHART_COLORS.length]}
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  ))
-                )}
+                {selectedPonds.flatMap((pondId, pondIndex) => {
+                  let lineIndex = 0;
+                  const lines = [];
+                  for (const metric of selectedMetrics) {
+                    lines.push(
+                      <Line
+                        key={`${pondId}_${metric}`}
+                        type="monotone"
+                        dataKey={`${pondId}_${metric}`}
+                        name={`${pondId} - ${metrics.find((m) => m.key === metric)?.label || metric}`}
+                        stroke={CHART_COLORS[(pondIndex + lineIndex) % CHART_COLORS.length]}
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                    );
+                    lineIndex++;
+                  }
+                  for (const treatKey of selectedTreatments) {
+                    const treatType = treatmentTypes.find((t) => t.key === treatKey);
+                    const label = treatType ? (language === 'en' ? treatType.nameEn : treatType.nameVi) : treatKey;
+                    lines.push(
+                      <Line
+                        key={`${pondId}_treat_${treatKey}`}
+                        type="monotone"
+                        dataKey={`${pondId}_treat_${treatKey}`}
+                        name={`${pondId} - ${label}`}
+                        stroke={CHART_COLORS[(pondIndex + lineIndex) % CHART_COLORS.length]}
+                        strokeWidth={2}
+                        strokeDasharray="6 3"
+                        dot={false}
+                      />
+                    );
+                    lineIndex++;
+                  }
+                  for (const suppKey of selectedSupplements) {
+                    const suppType = supplementTypes.find((s) => s.key === suppKey);
+                    const label = suppType ? (language === 'en' ? suppType.nameEn : suppType.nameVi) : suppKey;
+                    lines.push(
+                      <Line
+                        key={`${pondId}_supp_${suppKey}`}
+                        type="monotone"
+                        dataKey={`${pondId}_supp_${suppKey}`}
+                        name={`${pondId} - ${label}`}
+                        stroke={CHART_COLORS[(pondIndex + lineIndex) % CHART_COLORS.length]}
+                        strokeWidth={2}
+                        strokeDasharray="3 3"
+                        dot={false}
+                      />
+                    );
+                    lineIndex++;
+                  }
+                  return lines;
+                })}
                 {showDiagnoses &&
                   relevantDiagnoses.map((d) => (
                     <ReferenceLine

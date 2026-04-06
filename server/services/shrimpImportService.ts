@@ -523,7 +523,7 @@ export function buildTreatments(row: ParsedRow): any[] {
 export function buildSupplements(row: ParsedRow): any[] {
   const supplements: any[] = [];
   if (row.psb && row.psb > 0) {
-    supplements.push({ id: `supp-${Date.now()}-psb`, typeKey: 'PSB', typeName: 'PSB', dosage: row.psb, unit: 'ml', notes: '' });
+    supplements.push({ id: `supp-${Date.now()}-psb`, typeKey: 'PSB', typeName: 'PSB', dosage: row.psb, unit: 'L', notes: '' });
   }
   return supplements;
 }
