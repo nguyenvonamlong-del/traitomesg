@@ -42,11 +42,27 @@ export async function autoImportExcel() {
         console.log(`Enriched ${enrichedCount} transfers from notes`);
       }
 
-      const pondsWithoutCount = existingPonds.filter(p => p.stockingCount === null || p.stockingCount === undefined);
-      if (pondsWithoutCount.length > 0) {
-        console.log(`Found ${pondsWithoutCount.length} ponds without stocking count, enriching...`);
+      const pondsNeedEnrichment = existingPonds.filter(p => 
+        p.stockingCount === null || p.stockingCount === undefined
+      );
+      if (pondsNeedEnrichment.length > 0) {
+        console.log(`Found ${pondsNeedEnrichment.length} ponds without stocking count, enriching...`);
         const enrichedCount = await enrichPondStockingCounts(getParsedPonds());
         console.log(`Enriched stocking count for ${enrichedCount} ponds`);
+      }
+
+      const transferDestinations = new Set(transfers.map(t => t.destinationPondId));
+      const wrongOriginalFlag = existingPonds.filter(p => 
+        p.isOriginalStock === true && transferDestinations.has(p.pondId)
+      );
+      if (wrongOriginalFlag.length > 0) {
+        console.log(`Fixing isOriginalStock for ${wrongOriginalFlag.length} ponds that received transfers...`);
+        for (const pond of wrongOriginalFlag) {
+          await db.update(pondsTable)
+            .set({ isOriginalStock: false })
+            .where(eq(pondsTable.pondId, pond.pondId));
+          console.log(`  ${pond.pondId}: isOriginalStock -> false (received transfer)`);
+        }
       }
 
       return;

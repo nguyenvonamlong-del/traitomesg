@@ -224,7 +224,7 @@ export default function PondDetailsPage() {
           </div>
           <p className="text-muted-foreground">
             {t('ponds.zone')} {pond.groupZone} • {pond.shrimpType}
-            {pond.stockingCount ? ` • ${language === 'en' ? 'Stocked' : 'Thả'}: ${pond.stockingCount.toLocaleString()}` : ''}
+            {pond.stockingCount ? ` • ${language === 'en' ? (pond.isOriginalStock !== false ? 'Stocked' : 'Received') : (pond.isOriginalStock !== false ? 'Thả' : 'Nhận')}: ${pond.stockingCount.toLocaleString()}` : ''}
           </p>
         </div>
         <div className="flex gap-2">

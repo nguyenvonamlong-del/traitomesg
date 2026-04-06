@@ -823,6 +823,7 @@ export class DatabaseStorage implements IStorage {
       isActive: p.isActive,
       assignedTo: p.assignedTo || undefined,
       stockingCount: p.stockingCount,
+      isOriginalStock: p.isOriginalStock ?? true,
     };
   }
 

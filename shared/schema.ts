@@ -24,6 +24,7 @@ export const pondsTable = pgTable("ponds", {
   isActive: boolean("is_active").notNull().default(true),
   assignedTo: varchar("assigned_to", { length: 50 }),
   stockingCount: integer("stocking_count"),
+  isOriginalStock: boolean("is_original_stock").default(true),
 });
 
 export const sensorReadingsTable = pgTable("sensor_readings", {
@@ -300,6 +301,7 @@ export interface Pond {
   isActive: boolean;
   assignedTo?: string;
   stockingCount?: number | null;
+  isOriginalStock?: boolean;
 }
 
 // Sensor reading interface

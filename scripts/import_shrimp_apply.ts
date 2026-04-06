@@ -41,6 +41,7 @@ export async function applyImport(ponds: PondInfo[]): Promise<ImportResult> {
         depthM: pondInfo.zone === 'F' ? 1.0 : 1.5,
         isActive: true,
         stockingCount: pondInfo.stockingQty > 0 ? pondInfo.stockingQty : null,
+        isOriginalStock: !(pondInfo.sourcePonds && pondInfo.sourcePonds.length > 0),
       });
       pondsCreated++;
       console.log(`  Created pond ${pondInfo.pondId} (zone ${pondInfo.zone})`);
@@ -309,18 +310,30 @@ export async function enrichTransfersFromNotes(ponds: PondInfo[]): Promise<numbe
 export async function enrichPondStockingCounts(ponds: PondInfo[]): Promise<number> {
   let enriched = 0;
   const existingPonds = await db.select().from(pondsTable);
-  const pondsWithoutCount = existingPonds.filter(p => p.stockingCount === null || p.stockingCount === undefined);
+  const pondsNeedingUpdate = existingPonds.filter(p =>
+    p.stockingCount === null || p.stockingCount === undefined || p.isOriginalStock === null
+  );
 
-  if (pondsWithoutCount.length === 0) return 0;
+  if (pondsNeedingUpdate.length === 0) return 0;
 
-  for (const pond of pondsWithoutCount) {
+  for (const pond of pondsNeedingUpdate) {
     const pondInfo = ponds.find(p => p.pondId === pond.pondId);
-    if (pondInfo && pondInfo.stockingQty > 0) {
-      await db.update(pondsTable)
-        .set({ stockingCount: pondInfo.stockingQty })
-        .where(eq(pondsTable.pondId, pond.pondId));
-      enriched++;
-      console.log(`  Enriched stocking count for ${pond.pondId}: ${pondInfo.stockingQty.toLocaleString()}`);
+    if (pondInfo) {
+      const updates: Record<string, any> = {};
+      if ((pond.stockingCount === null || pond.stockingCount === undefined) && pondInfo.stockingQty > 0) {
+        updates.stockingCount = pondInfo.stockingQty;
+      }
+      if (pond.isOriginalStock === null) {
+        updates.isOriginalStock = !(pondInfo.sourcePonds && pondInfo.sourcePonds.length > 0);
+      }
+      if (Object.keys(updates).length > 0) {
+        await db.update(pondsTable)
+          .set(updates)
+          .where(eq(pondsTable.pondId, pond.pondId));
+        enriched++;
+        const isOrig = updates.isOriginalStock !== undefined ? updates.isOriginalStock : pond.isOriginalStock;
+        console.log(`  Enriched ${pond.pondId}: count=${updates.stockingCount ?? pond.stockingCount}, original=${isOrig}`);
+      }
     }
   }
 
