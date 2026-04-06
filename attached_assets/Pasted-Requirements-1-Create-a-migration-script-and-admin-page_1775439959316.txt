@@ -1,0 +1,140 @@
+Requirements:
+
+1. Create a migration script and admin page/command to run it.
+   - Suggested files:
+     - scripts/import_shrimp_excel.ts
+     - server/services/shrimpImportService.ts
+     - server/services/shrimpNormalizationService.ts
+
+2. Read every worksheet in every file.
+   - Each sheet is one pond, e.g. “Ao A1”, “Ao D3”
+   - Detect the real header row by finding:
+     - “Ngày Nuôi”
+     - “Ngày/tháng/ năm”
+     - “Lượng ăn(kg)”
+   - Ignore metadata rows above the real header row
+
+3. Normalize field names into canonical meaning:
+   - `Ngày Nuôi` -> `doc`
+   - `Ngày/tháng/ năm` -> `report_date`
+   - `Lượng tôm thả` -> `stocking.shrimp_stocked_count`
+   - sheet title `ngày thả` -> `stocking.stocking_date`
+   - `Lượng ăn(kg)` -> `feeding.total_feed_kg`
+   - `Loại thức ăn` -> `feeding.feed_types[]`
+   - `Tình trạng tôm` -> `shrimp_health.status_code`
+   - `Size tôm` -> `shrimp_health.size_g`
+   - `Sản lượng` -> `harvest.yield_kg`
+   - `NO2` -> `environment.no2_mg_l`
+   - `NH3` -> `environment.nh3_mg_l`
+   - `PH` -> `environment.ph`
+   - `Độ mặn` -> `environment.salinity_ppt`
+   - `Ca` -> `environment.calcium_mg_l`
+   - environment `Mg` -> `environment.magnesium_mg_l`
+   - environment `Kali` -> `environment.potassium_mg_l`
+   - `KIỀM` -> `environment.alkalinity_mg_l`
+   - `Thay nước(%)` -> `water_management.water_change_percent`
+   - treatment `Tiptop pond` typo must be corrected to `Tiptopp Pond`
+   - treatment `Mg`, `Kali`, `Canxi`, `Vôi`, `PSB` -> `treatments[]`
+   - `Ghi chú` -> `notes.general_note`
+
+4. Standardization rules:
+   - Convert Vietnamese decimal commas to dots:
+     - `4,5` -> `4.5`
+     - `0,28` -> `0.28`
+   - Normalize dates to `YYYY-MM-DD`
+   - Feed types:
+     - treat `,` and `+` as the same separator
+     - examples:
+       - `No.0, 1` -> [`NO_0`, `NO_1`]
+       - `No.0 + 1` -> [`NO_0`, `NO_1`]
+       - `No.0, 1 + 2` -> [`NO_0`, `NO_1`, `NO_2`]
+   - Deduplicate feed types
+   - `Tình trạng tôm` must map to catalog enum only
+   - `Sản lượng` stays in daily report and also drives Harvest view
+   - Empty cell -> null
+   - Explicit zero stays zero
+
+5. Schema alignment changes:
+   - Expand app daily report schema to support the real Excel fields:
+     - `no2_mg_l`
+     - `nh3_mg_l`
+     - `ph`
+     - `salinity_ppt`
+     - `calcium_mg_l`
+     - `magnesium_mg_l`
+     - `potassium_mg_l`
+     - `alkalinity_mg_l`
+     - `water_change_percent`
+   - Keep optional if already present:
+     - `dissolved_oxygen`
+     - `temperature`
+     - `turbidity`
+   - Support multiple feed types per daily report
+   - Keep `harvested_amount_kg` sourced from `Sản lượng`
+
+6. Migration conflict policy for this one-time import:
+   - Excel is the source of truth for:
+     - `doc`
+     - `report_date`
+     - `stocking_date`
+     - `shrimp_stocked_count`
+     - `total_feed_kg`
+     - `feed_types`
+     - all water chemistry fields
+     - `yield_kg`
+   - If the same pond/date already exists:
+     - update only fields sourced from Excel
+     - do not erase chat-only fields such as:
+       - `adg_g_per_day`
+       - `feed_additives`
+       - extra treatments
+       - attachments
+     - append arrays safely where appropriate
+   - Log conflicts for manual review instead of silently overwriting
+
+7. Add a migration log table or file:
+   - file name
+   - sheet name
+   - pond_id
+   - row number
+   - imported / skipped / conflicted
+   - reason
+   - created daily_report_id if successful
+
+8. Add a dry-run mode:
+   - parses all 7 files
+   - shows counts:
+     - sheets found
+     - rows parsed
+     - rows imported
+     - rows skipped
+     - conflicts
+     - unknown catalog values
+   - does not write to production tables
+
+9. Add an apply mode:
+   - writes final normalized records into production tables
+   - creates/updates harvest view data
+   - stores import logs
+
+10. Add a final summary report after run:
+   - total ponds
+   - total daily reports created
+   - total daily reports updated
+   - unknown statuses
+   - unknown feed types
+   - unknown treatment products
+   - rows requiring review
+
+11. Deliverables:
+   - migration script runnable from terminal
+   - admin endpoint or admin page to trigger dry-run and apply
+   - concise README for how to run it
+   - sample output JSON for one row
+   - list of schema changes you made
+
+Please implement the migration and then show me:
+1. the exact command to run dry-run
+2. the exact command to run final import
+3. the schema changes
+4. the migration summary

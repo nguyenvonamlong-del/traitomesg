@@ -2,6 +2,28 @@
 
 ## Version History
 
+### V1.2 - Excel Migration System (April 2026)
+**New table:** `import_logs` - Tracks Excel import row status (imported/updated/skipped/conflict)
+
+**New files:**
+- `server/services/shrimpNormalizationService.ts` - Feed type parser, health status normalizer, Vietnamese decimal handler, transfer pond chain resolver
+- `server/services/shrimpImportService.ts` - Excel parser, column auto-detection, DOC correction for transfer ponds, conflict resolution
+- `scripts/import_shrimp_excel.ts` - CLI migration script with dry-run and apply modes
+
+**Migration capabilities:**
+- Parses 7 Excel files (đợt 1-7), 19 sheets, 18 ponds, 538 daily reports
+- Auto-detects variable column layouts (with/without per-feeding columns Cữ 1-6)
+- Handles pond transfer chains: F→D→B with correct DOC offset from original stocking date
+- Normalizes Vietnamese feed types (Plakes, Số 0, No.0,3, etc.) to canonical codes (NO_0, NO_03, etc.)
+- Normalizes health statuses (Khỏe→GOOD, trống ruột→BAD, etc.)
+- Handles Vietnamese decimal commas (4,5 → 4.5)
+- Conflict-safe: updates only Excel-sourced fields, preserves app-only data
+- Admin API: POST /api/admin/import-excel with mode=dry-run|apply
+
+**Commands:**
+- `npx tsx scripts/import_shrimp_excel.ts --dry-run` — Preview import
+- `npx tsx scripts/import_shrimp_excel.ts --apply` — Execute live import
+
 ### V1.1 - Schema Enhancement (April 2026)
 **New tables added:**
 - `daily_report_feed_types` - Multi-feed tracking per daily report (child table)

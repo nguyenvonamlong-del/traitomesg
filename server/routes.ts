@@ -1303,5 +1303,85 @@ Respond helpfully about the farm status, water quality, growth metrics, or any o
     }
   });
 
+  app.post("/api/admin/import-excel", async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user || user.role !== 'ADMIN') {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    const { mode = 'dry-run' } = req.body;
+    if (mode !== 'dry-run' && mode !== 'apply') {
+      return res.status(400).json({ error: "Mode must be 'dry-run' or 'apply'" });
+    }
+
+    try {
+      const fs = await import('fs');
+      const path = await import('path');
+      const { parseAllFiles } = await import('./services/shrimpImportService');
+
+      const importDir = 'imports/shrimp';
+      if (!fs.existsSync(importDir)) {
+        return res.status(404).json({ error: "Import directory not found" });
+      }
+
+      const files = fs.readdirSync(importDir)
+        .filter((f: string) => f.endsWith('.xlsx') && !f.startsWith('~') && !f.startsWith('farm_bl'))
+        .map((f: string) => path.join(importDir, f));
+
+      const seen = new Map<string, string>();
+      const deduped: string[] = [];
+      for (const f of files) {
+        const base = path.basename(f).replace(/_\d{13}\.xlsx$/, '');
+        if (seen.has(base)) {
+          const existing = seen.get(base)!;
+          if (f > existing) {
+            deduped[deduped.indexOf(existing)] = f;
+            seen.set(base, f);
+          }
+        } else {
+          seen.set(base, f);
+          deduped.push(f);
+        }
+      }
+
+      const { ponds, summary } = parseAllFiles(deduped);
+
+      const summaryData = {
+        totalFiles: summary.totalFiles,
+        totalSheets: summary.totalSheets,
+        totalPonds: summary.totalPonds,
+        totalRowsWithData: summary.totalRowsWithData,
+        pondSummaries: summary.pondSummaries,
+        unknownStatuses: Array.from(summary.unknownStatuses),
+        unknownFeedTypes: Array.from(summary.unknownFeedTypes),
+        allFeedTypes: Array.from(summary.allFeedTypes),
+        warnings: summary.warnings,
+        errors: summary.errors,
+      };
+
+      if (mode === 'dry-run') {
+        return res.json({ mode: 'dry-run', summary: summaryData });
+      }
+
+      const { applyImport } = await import('../scripts/import_shrimp_apply');
+      const result = await applyImport(ponds);
+
+      return res.json({
+        mode: 'apply',
+        result: {
+          pondsCreated: result.totalPondsCreated,
+          reportsCreated: result.totalReportsCreated,
+          reportsUpdated: result.totalReportsUpdated,
+          reportsSkipped: result.totalReportsSkipped,
+          conflicts: result.conflicts.length,
+        },
+        summary: summaryData,
+      });
+    } catch (error: any) {
+      console.error("Import error:", error);
+      return res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

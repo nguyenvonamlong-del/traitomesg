@@ -837,3 +837,18 @@ export const userCreateSchema = z.object({
 export const passwordResetSchema = z.object({
   newPassword: z.string().min(6, "Password must be at least 6 characters"),
 });
+
+// Import logs table for Excel migration tracking
+export const importLogsTable = pgTable("import_logs", {
+  id: serial("id").primaryKey(),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  sheetName: varchar("sheet_name", { length: 100 }).notNull(),
+  pondId: varchar("pond_id", { length: 10 }).notNull(),
+  rowNumber: integer("row_number").notNull(),
+  status: varchar("status", { length: 20 }).notNull(),
+  reason: text("reason"),
+  dailyReportId: varchar("daily_report_id", { length: 100 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type ImportLog = typeof importLogsTable.$inferSelect;
