@@ -27,18 +27,28 @@ import type { PondStatus } from '@shared/schema';
 
 export default function PondDetailsPage() {
   const [match, params] = useRoute('/app/ponds/:pondId');
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { ponds, dailyReports, getLatestSensorReading, getPondReports, diagnoses, pondTransfers, diagnosisTypes, treatmentTypes, supplementTypes, harvests } = useAppData();
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   
+  // Pond info edit modal state
+  const [pondInfoModalOpen, setPondInfoModalOpen] = useState(false);
+  const [editGeneticLine, setEditGeneticLine] = useState('');
+  const [editHatchery, setEditHatchery] = useState('');
+  const [editPostLarvaStage, setEditPostLarvaStage] = useState('');
+  const [editPostLarvaAge, setEditPostLarvaAge] = useState('');
+  const [editFarmSource, setEditFarmSource] = useState('');
+  const [editHarvestCategory, setEditHarvestCategory] = useState('');
+
   // Harvest modal state
   const [harvestModalOpen, setHarvestModalOpen] = useState(false);
   const [harvestType, setHarvestType] = useState<'PARTIAL' | 'COMPLETE'>('PARTIAL');
   const [harvestMethod, setHarvestMethod] = useState('');
   const [harvestAmount, setHarvestAmount] = useState('');
   const [harvestMortality, setHarvestMortality] = useState('');
+  const [harvestShrimpSize, setHarvestShrimpSize] = useState('');
   const [harvestNotes, setHarvestNotes] = useState('');
   const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
   const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
@@ -66,6 +76,7 @@ export default function PondDetailsPage() {
       methodType: string; 
       amountKg: number; 
       mortalityKg: number; 
+      shrimpSizeG?: number;
       notes?: string;
       dateRangeType: 'SINCE_LAST_HARVEST' | 'PAST_90_DAYS' | 'PAST_30_DAYS';
     }) => {
@@ -79,6 +90,7 @@ export default function PondDetailsPage() {
       setHarvestMethod('');
       setHarvestAmount('');
       setHarvestMortality('');
+      setHarvestShrimpSize('');
       setHarvestNotes('');
       
       // Show success modal with QR code if publicId is available
@@ -87,16 +99,31 @@ export default function PondDetailsPage() {
         setHarvestSuccessModalOpen(true);
       } else {
         toast({
-          title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
-          description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
+          title: text('Harvest Recorded', 'Đã ghi nhận thu hoạch'),
+          description: text('Harvest data has been saved successfully.', 'Dữ liệu thu hoạch đã được lưu thành công.'),
         });
       }
     },
     onError: (error: Error) => {
       toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
+        title: text('Error', 'Lỗi'),
         description: error.message,
         variant: 'destructive',
+      });
+    },
+  });
+
+  const pondInfoMutation = useMutation({
+    mutationFn: async (data: Record<string, unknown>) => {
+      const response = await apiRequest('PATCH', `/api/ponds/${pondId}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
+      setPondInfoModalOpen(false);
+      toast({
+        title: text('Pond Info Updated', 'Đã cập nhật thông tin ao'),
+        description: text('Pond details have been saved successfully.', 'Thông tin ao đã được lưu thành công.'),
       });
     },
   });
@@ -107,7 +134,7 @@ export default function PondDetailsPage() {
       <div className="text-center py-12">
         <p className="text-muted-foreground">{t('common.noData')}</p>
         <Button asChild className="mt-4">
-          <Link href="/app/ponds">{language === 'en' ? 'Back to Ponds' : 'Quay lại Ao'}</Link>
+          <Link href="/app/ponds">{text('Back to Ponds', 'Quay lại Ao')}</Link>
         </Button>
       </div>
     );
@@ -116,9 +143,9 @@ export default function PondDetailsPage() {
   if (!pond) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground">{language === 'en' ? 'Pond not found' : 'Không tìm thấy ao'}</p>
+        <p className="text-muted-foreground">{text('Pond not found', 'Không tìm thấy ao')}</p>
         <Button asChild className="mt-4">
-          <Link href="/app/ponds">{language === 'en' ? 'Back to Ponds' : 'Quay lại Ao'}</Link>
+          <Link href="/app/ponds">{text('Back to Ponds', 'Quay lại Ao')}</Link>
         </Button>
       </div>
     );
@@ -149,8 +176,8 @@ export default function PondDetailsPage() {
   const handleHarvestSubmit = () => {
     if (!harvestMethod || !harvestAmount) {
       toast({
-        title: language === 'en' ? 'Missing Fields' : 'Thiếu thông tin',
-        description: language === 'en' ? 'Please fill in all required fields.' : 'Vui lòng điền đầy đủ thông tin.',
+        title: text('Missing Fields', 'Thiếu thông tin'),
+        description: text('Please fill in all required fields.', 'Vui lòng điền đầy đủ thông tin.'),
         variant: 'destructive',
       });
       return;
@@ -161,9 +188,74 @@ export default function PondDetailsPage() {
       methodType: harvestMethod,
       amountKg: parseFloat(harvestAmount) || 0,
       mortalityKg: parseFloat(harvestMortality) || 0,
+      shrimpSizeG: harvestShrimpSize ? parseFloat(harvestShrimpSize) : undefined,
       notes: harvestNotes || undefined,
-      dateRangeType: 'SINCE_LAST_HARVEST', // Default to since last harvest
+      dateRangeType: 'SINCE_LAST_HARVEST',
     });
+  };
+
+  const handleOpenPondInfoModal = () => {
+    if (pond) {
+      setEditGeneticLine(pond.geneticLine || '');
+      setEditHatchery(pond.hatchery || '');
+      setEditPostLarvaStage(pond.postLarvaStage || '');
+      setEditPostLarvaAge(pond.postLarvaAge ? String(pond.postLarvaAge) : '');
+      setEditFarmSource(pond.farmSource || '');
+      setEditHarvestCategory(pond.harvestCategory || '');
+    }
+    setPondInfoModalOpen(true);
+  };
+
+  const handleSavePondInfo = () => {
+    pondInfoMutation.mutate({
+      geneticLine: editGeneticLine || undefined,
+      hatchery: editHatchery || undefined,
+      postLarvaStage: editPostLarvaStage || undefined,
+      postLarvaAge: editPostLarvaAge ? parseInt(editPostLarvaAge) : undefined,
+      farmSource: editFarmSource || undefined,
+      harvestCategory: editHarvestCategory || undefined,
+    });
+  };
+
+  // Media upload handler
+  const handleMediaUpload = async (file: File) => {
+    try {
+      const response = await apiRequest('POST', '/api/uploads/request-url', {
+        name: file.name,
+        size: file.size,
+        contentType: file.type,
+      });
+      const { uploadURL, objectPath } = await response.json();
+
+      await fetch(uploadURL, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+      });
+
+      const newMedia = {
+        url: objectPath,
+        type: file.type.startsWith('video/') ? 'video' : 'image',
+        label: file.name,
+      };
+
+      const currentMedia = pond?.mediaUrls || [];
+      await apiRequest('PATCH', `/api/ponds/${pondId}`, {
+        mediaUrls: [...currentMedia, newMedia],
+      });
+
+      queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
+      toast({
+        title: text('Media Uploaded', 'Đã tải lên'),
+        description: text('File uploaded successfully.', 'Tệp đã được tải lên thành công.'),
+      });
+    } catch (error) {
+      toast({
+        title: text('Upload Failed', 'Tải lên thất bại'),
+        description: text('Could not upload the file.', 'Không thể tải lên tệp.'),
+        variant: 'destructive',
+      });
+    }
   };
 
   // Metrics definition
@@ -234,11 +326,11 @@ export default function PondDetailsPage() {
             data-testid="button-harvest"
           >
             <FishNetIcon className="h-4 w-4 mr-2" />
-            {language === 'en' ? 'Harvest' : 'Thu hoạch'}
+            {text('Harvest', 'Thu hoạch')}
           </Button>
           <Button asChild className="gradient-bg border-0">
             <Link href="/app/daily-report">
-              {language === 'en' ? 'Add Report' : 'Thêm báo cáo'}
+              {text('Add Report', 'Thêm báo cáo')}
             </Link>
           </Button>
         </div>
@@ -248,54 +340,52 @@ export default function PondDetailsPage() {
       <Dialog open={harvestModalOpen} onOpenChange={setHarvestModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}</DialogTitle>
+            <DialogTitle>{text('Record Harvest', 'Ghi nhận thu hoạch')}</DialogTitle>
             <DialogDescription>
-              {language === 'en' 
-                ? `Record harvest data for pond ${pond.pondId}` 
-                : `Ghi nhận dữ liệu thu hoạch cho ao ${pond.pondId}`}
+              {text(`Record harvest data for pond ${pond.pondId}`, `Ghi nhận dữ liệu thu hoạch cho ao ${pond.pondId}`)}
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
+              <Label>{text('Harvest Type', 'Loại thu hoạch')}</Label>
               <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
                 <SelectTrigger data-testid="select-harvest-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="PARTIAL" data-testid="option-partial">
-                    {language === 'en' ? 'Partial Harvest' : 'Thu hoạch một phần'}
+                    {text('Partial Harvest', 'Thu hoạch một phần')}
                   </SelectItem>
                   <SelectItem value="COMPLETE" data-testid="option-complete">
-                    {language === 'en' ? 'Complete Harvest' : 'Thu hoạch toàn bộ'}
+                    {text('Complete Harvest', 'Thu hoạch toàn bộ')}
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Method Type' : 'Phương pháp'}</Label>
+              <Label>{text('Method Type', 'Phương pháp')}</Label>
               <Select value={harvestMethod} onValueChange={setHarvestMethod}>
                 <SelectTrigger data-testid="select-harvest-method">
-                  <SelectValue placeholder={language === 'en' ? 'Select method...' : 'Chọn phương pháp...'} />
+                  <SelectValue placeholder={text('Select method...', 'Chọn phương pháp...')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="NET" data-testid="option-net">
-                    {language === 'en' ? 'Net' : 'Lưới'}
+                    {text('Net', 'Lưới')}
                   </SelectItem>
                   <SelectItem value="DRAIN" data-testid="option-drain">
-                    {language === 'en' ? 'Drain' : 'Xả nước'}
+                    {text('Drain', 'Xả nước')}
                   </SelectItem>
                   <SelectItem value="PUMP" data-testid="option-pump">
-                    {language === 'en' ? 'Pump' : 'Bơm'}
+                    {text('Pump', 'Bơm')}
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Amount (kg)' : 'Khối lượng (kg)'} *</Label>
+              <Label>{text('Amount (kg)', 'Khối lượng (kg)')} *</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -308,7 +398,7 @@ export default function PondDetailsPage() {
             </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Mortality (kg)' : 'Hao hụt (kg)'}</Label>
+              <Label>{text('Mortality (kg)', 'Hao hụt (kg)')}</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -319,13 +409,26 @@ export default function PondDetailsPage() {
                 data-testid="input-harvest-mortality"
               />
             </div>
+
+            <div className="space-y-2">
+              <Label>{text('Shrimp Size (g)', 'Kích cỡ tôm (g)')}</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={harvestShrimpSize}
+                onChange={(e) => setHarvestShrimpSize(e.target.value)}
+                placeholder={text('e.g. 4.0', 'VD: 4.0')}
+                data-testid="input-pond-harvest-shrimp-size"
+              />
+            </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Notes' : 'Ghi chú'}</Label>
+              <Label>{text('Notes', 'Ghi chú')}</Label>
               <Textarea
                 value={harvestNotes}
                 onChange={(e) => setHarvestNotes(e.target.value)}
-                placeholder={language === 'en' ? 'Additional notes...' : 'Ghi chú thêm...'}
+                placeholder={text('Additional notes...', 'Ghi chú thêm...')}
                 rows={3}
                 data-testid="textarea-harvest-notes"
               />
@@ -338,7 +441,7 @@ export default function PondDetailsPage() {
               onClick={() => setHarvestModalOpen(false)}
               data-testid="button-cancel-harvest"
             >
-              {language === 'en' ? 'Cancel' : 'Hủy'}
+              {text('Cancel', 'Hủy')}
             </Button>
             <Button 
               onClick={handleHarvestSubmit}
@@ -346,7 +449,7 @@ export default function PondDetailsPage() {
               data-testid="button-submit-harvest"
             >
               {harvestMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {language === 'en' ? 'Save Harvest' : 'Lưu thu hoạch'}
+              {text('Save Harvest', 'Lưu thu hoạch')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -360,12 +463,10 @@ export default function PondDetailsPage() {
               <CheckCircle2 className="h-12 w-12 text-green-500" />
             </div>
             <DialogTitle className="text-center">
-              {language === 'en' ? 'Harvest Recorded Successfully!' : 'Đã ghi nhận thu hoạch thành công!'}
+              {text('Harvest Recorded Successfully!', 'Đã ghi nhận thu hoạch thành công!')}
             </DialogTitle>
             <DialogDescription className="text-center">
-              {language === 'en' 
-                ? 'Scan the QR code or share the link to view the harvest summary.' 
-                : 'Quét mã QR hoặc chia sẻ liên kết để xem tóm tắt thu hoạch.'}
+              {text('Scan the QR code or share the link to view the harvest summary.', 'Quét mã QR hoặc chia sẻ liên kết để xem tóm tắt thu hoạch.')}
             </DialogDescription>
           </DialogHeader>
           
@@ -392,8 +493,8 @@ export default function PondDetailsPage() {
                 onClick={() => {
                   navigator.clipboard.writeText(`${window.location.origin}/harvest/${createdHarvestPublicId}`);
                   toast({
-                    title: language === 'en' ? 'Copied!' : 'Đã sao chép!',
-                    description: language === 'en' ? 'Link copied to clipboard.' : 'Liên kết đã được sao chép.',
+                    title: text('Copied!', 'Đã sao chép!'),
+                    description: text('Link copied to clipboard.', 'Liên kết đã được sao chép.'),
                   });
                 }}
                 data-testid="button-copy-harvest-link"
@@ -409,7 +510,7 @@ export default function PondDetailsPage() {
               onClick={() => setHarvestSuccessModalOpen(false)}
               data-testid="button-close-harvest-success"
             >
-              {language === 'en' ? 'Close' : 'Đóng'}
+              {text('Close', 'Đóng')}
             </Button>
             <Button
               onClick={() => {
@@ -418,7 +519,7 @@ export default function PondDetailsPage() {
               data-testid="button-view-harvest-summary"
             >
               <ExternalLink className="h-4 w-4 mr-2" />
-              {language === 'en' ? 'View Summary' : 'Xem tóm tắt'}
+              {text('View Summary', 'Xem tóm tắt')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -497,11 +598,188 @@ export default function PondDetailsPage() {
         );
       })()}
 
+      {/* Pond Source & Media Info */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5" />
+              {text('Pond Source Information', 'Thông tin nguồn ao')}
+            </CardTitle>
+            <CardDescription>
+              {text('Genetic, hatchery, post-larva, and farm details', 'Chi tiết di truyền, trại giống, hậu ấu trùng, và trang trại')}
+            </CardDescription>
+          </div>
+          <Button variant="outline" onClick={handleOpenPondInfoModal} data-testid="button-edit-pond-info">
+            {text('Edit', 'Sửa')}
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">{text('Genetic Line', 'Dòng di truyền')}</p>
+              <p className="font-medium" data-testid="text-genetic-line">{pond.geneticLine || '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{text('Hatchery', 'Trại giống')}</p>
+              <p className="font-medium" data-testid="text-hatchery">{pond.hatchery || '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{text('Post Larva Stage', 'Giai đoạn hậu ấu trùng')}</p>
+              <p className="font-medium" data-testid="text-post-larva-stage">{pond.postLarvaStage || '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{text('Post Larva Age (days)', 'Tuổi hậu ấu trùng (ngày)')}</p>
+              <p className="font-medium" data-testid="text-post-larva-age">{pond.postLarvaAge ?? '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{text('Farm Source', 'Nguồn trang trại')}</p>
+              <p className="font-medium" data-testid="text-farm-source">{pond.farmSource || '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{text('Harvest Category', 'Loại thu hoạch')}</p>
+              <p className="font-medium" data-testid="text-harvest-category">{pond.harvestCategory || '-'}</p>
+            </div>
+          </div>
+
+          {/* Media Section */}
+          <div className="mt-6 border-t pt-4">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="font-medium flex items-center gap-2">
+                <Image className="h-4 w-4" />
+                {text('Media', 'Hình ảnh / Video')}
+              </h4>
+              <label className="cursor-pointer">
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleMediaUpload(file);
+                    e.target.value = '';
+                  }}
+                  data-testid="input-media-upload"
+                />
+                <span className="inline-flex items-center px-3 py-1.5 border rounded-md text-sm hover:bg-accent cursor-pointer">
+                  {text('Upload', 'Tải lên')}
+                </span>
+              </label>
+            </div>
+            {pond.mediaUrls && pond.mediaUrls.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {pond.mediaUrls.map((media, index) => (
+                  <div key={index} className="relative rounded-lg overflow-hidden border aspect-video bg-muted" data-testid={`media-item-${index}`}>
+                    {media.type === 'video' ? (
+                      <video src={media.url} className="w-full h-full object-cover" controls />
+                    ) : (
+                      <img src={media.url} alt={media.label || ''} className="w-full h-full object-cover" />
+                    )}
+                    {media.label && (
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs p-1 truncate">
+                        {media.label}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">{text('No media uploaded yet.', 'Chưa có hình ảnh / video.')}</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Pond Info Edit Modal */}
+      <Dialog open={pondInfoModalOpen} onOpenChange={setPondInfoModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{text('Edit Pond Source Info', 'Sửa thông tin nguồn ao')}</DialogTitle>
+            <DialogDescription>
+              {text('Update genetic, hatchery, and farm details for this pond.', 'Cập nhật thông tin di truyền, trại giống, và trang trại cho ao này.')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>{text('Genetic Line', 'Dòng di truyền')}</Label>
+              <Input
+                value={editGeneticLine}
+                onChange={(e) => setEditGeneticLine(e.target.value)}
+                placeholder={text('e.g. SPF Vannamei G12', 'VD: SPF Vannamei G12')}
+                data-testid="input-genetic-line"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>{text('Hatchery', 'Trại giống')}</Label>
+              <Input
+                value={editHatchery}
+                onChange={(e) => setEditHatchery(e.target.value)}
+                placeholder={text('e.g. CP Hatchery', 'VD: CP Hatchery')}
+                data-testid="input-hatchery"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>{text('Post Larva Stage', 'Giai đoạn PL')}</Label>
+                <Input
+                  value={editPostLarvaStage}
+                  onChange={(e) => setEditPostLarvaStage(e.target.value)}
+                  placeholder={text('e.g. PL12', 'VD: PL12')}
+                  data-testid="input-post-larva-stage"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{text('Post Larva Age (days)', 'Tuổi PL (ngày)')}</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={editPostLarvaAge}
+                  onChange={(e) => setEditPostLarvaAge(e.target.value)}
+                  placeholder="12"
+                  data-testid="input-post-larva-age"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>{text('Farm Source', 'Nguồn trang trại')}</Label>
+              <Input
+                value={editFarmSource}
+                onChange={(e) => setEditFarmSource(e.target.value)}
+                placeholder={text('e.g. Farm A - Bac Lieu', 'VD: Trại A - Bạc Liêu')}
+                data-testid="input-farm-source"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>{text('Harvest Category', 'Loại thu hoạch')}</Label>
+              <Input
+                value={editHarvestCategory}
+                onChange={(e) => setEditHarvestCategory(e.target.value)}
+                placeholder={text('e.g. Export Grade', 'VD: Loại xuất khẩu')}
+                data-testid="input-harvest-category"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPondInfoModalOpen(false)} data-testid="button-cancel-pond-info">
+              {text('Cancel', 'Hủy')}
+            </Button>
+            <Button
+              onClick={handleSavePondInfo}
+              disabled={pondInfoMutation.isPending}
+              data-testid="button-save-pond-info"
+            >
+              {pondInfoMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {text('Save', 'Lưu')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Trending Analysis - Using shared component */}
       <TrendingAnalysisChart
         lockedPonds={[pondId]}
         title={t('dashboard.trendingAnalysis')}
-        description={language === 'en' ? `360° view of ${pondId} - compare with other ponds` : `Góc nhìn 360° về ${pondId} - so sánh với ao khác`}
+        description={text(`360° view of ${pondId} - compare with other ponds`, `Góc nhìn 360° về ${pondId} - so sánh với ao khác`)}
       />
 
       {/* Harvest History Section */}
@@ -517,7 +795,7 @@ export default function PondDetailsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5" />
-              {language === 'en' ? 'Transfer History' : 'Lịch sử chuyển ao'}
+              {text('Transfer History', 'Lịch sử chuyển ao')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -525,13 +803,13 @@ export default function PondDetailsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{language === 'en' ? 'Date' : 'Ngày'}</TableHead>
-                    <TableHead>{language === 'en' ? 'From' : 'Từ ao'}</TableHead>
-                    <TableHead>{language === 'en' ? 'To' : 'Đến ao'}</TableHead>
-                    <TableHead className="text-right">{language === 'en' ? 'Biomass (kg)' : 'Sinh khối (kg)'}</TableHead>
-                    <TableHead className="text-right">{language === 'en' ? 'Size (g)' : 'Kích thước (g)'}</TableHead>
-                    <TableHead className="text-right">{language === 'en' ? 'Count' : 'Số lượng'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Notes' : 'Ghi chú'}</TableHead>
+                    <TableHead>{text('Date', 'Ngày')}</TableHead>
+                    <TableHead>{text('From', 'Từ ao')}</TableHead>
+                    <TableHead>{text('To', 'Đến ao')}</TableHead>
+                    <TableHead className="text-right">{text('Biomass (kg)', 'Sinh khối (kg)')}</TableHead>
+                    <TableHead className="text-right">{text('Size (g)', 'Kích thước (g)')}</TableHead>
+                    <TableHead className="text-right">{text('Count', 'Số lượng')}</TableHead>
+                    <TableHead>{text('Notes', 'Ghi chú')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -580,14 +858,14 @@ export default function PondDetailsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Stethoscope className="h-5 w-5" />
-            {language === 'en' ? 'Diagnoses History' : 'Lịch sử chẩn đoán'}
+            {text('Diagnoses History', 'Lịch sử chẩn đoán')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-64">
             {pondDiagnoses.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                {language === 'en' ? 'No diagnoses recorded' : 'Không có chẩn đoán'}
+                {text('No diagnoses recorded', 'Không có chẩn đoán')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -626,17 +904,17 @@ export default function PondDetailsPage() {
       {transfers.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>{language === 'en' ? 'Transfer History' : 'Lịch sử chuyển'}</CardTitle>
+            <CardTitle>{text('Transfer History', 'Lịch sử chuyển')}</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{language === 'en' ? 'From' : 'Từ'}</TableHead>
-                  <TableHead>{language === 'en' ? 'To' : 'Đến'}</TableHead>
-                  <TableHead>{language === 'en' ? 'Biomass' : 'Sinh khối'}</TableHead>
-                  <TableHead>{language === 'en' ? 'Mortality' : 'Hao hụt'}</TableHead>
-                  <TableHead>{language === 'en' ? 'Date' : 'Ngày'}</TableHead>
+                  <TableHead>{text('From', 'Từ')}</TableHead>
+                  <TableHead>{text('To', 'Đến')}</TableHead>
+                  <TableHead>{text('Biomass', 'Sinh khối')}</TableHead>
+                  <TableHead>{text('Mortality', 'Hao hụt')}</TableHead>
+                  <TableHead>{text('Date', 'Ngày')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -675,19 +953,15 @@ export default function PondDetailsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2" data-testid="title-media-section">
                   <Image className="h-5 w-5" />
-                  {language === 'en' ? 'Photos & Videos' : 'Hình ảnh & Video'}
+                  {text('Photos & Videos', 'Hình ảnh & Video')}
                 </CardTitle>
                 <CardDescription data-testid="text-media-description">
-                  {language === 'en' 
-                    ? 'All media uploaded for this pond from daily reports'
-                    : 'Tất cả hình ảnh và video đã tải lên từ báo cáo hàng ngày'}
+                  {text('All media uploaded for this pond from daily reports', 'Tất cả hình ảnh và video đã tải lên từ báo cáo hàng ngày')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground text-center py-8" data-testid="text-media-empty">
-                  {language === 'en' 
-                    ? 'No photos or videos have been uploaded for this pond yet.'
-                    : 'Chưa có hình ảnh hoặc video nào được tải lên cho ao này.'}
+                  {text('No photos or videos have been uploaded for this pond yet.', 'Chưa có hình ảnh hoặc video nào được tải lên cho ao này.')}
                 </p>
               </CardContent>
             </Card>
@@ -699,13 +973,11 @@ export default function PondDetailsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2" data-testid="title-media-section">
                 <Image className="h-5 w-5" />
-                {language === 'en' ? 'Photos & Videos' : 'Hình ảnh & Video'}
+                {text('Photos & Videos', 'Hình ảnh & Video')}
                 <Badge variant="secondary" className="ml-2" data-testid="badge-media-count">{allAttachments.length}</Badge>
               </CardTitle>
               <CardDescription data-testid="text-media-description">
-                {language === 'en' 
-                  ? 'All media uploaded for this pond from daily reports'
-                  : 'Tất cả hình ảnh và video đã tải lên từ báo cáo hàng ngày'}
+                {text('All media uploaded for this pond from daily reports', 'Tất cả hình ảnh và video đã tải lên từ báo cáo hàng ngày')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -751,7 +1023,7 @@ export default function PondDetailsPage() {
                       <div className="absolute top-2 left-2">
                         <Badge variant="secondary" className="text-xs" data-testid={`badge-attachment-type-${index}`}>
                           {attachment.type === 'image' ? (
-                            <><Image className="h-3 w-3 mr-1" /> {language === 'en' ? 'Photo' : 'Ảnh'}</>
+                            <><Image className="h-3 w-3 mr-1" /> {text('Photo', 'Ảnh')}</>
                           ) : (
                             <><Video className="h-3 w-3 mr-1" /> Video</>
                           )}
@@ -778,7 +1050,7 @@ export default function PondDetailsPage() {
                         <span data-testid={`text-attachment-date-${index}`}>{new Date(attachment.submittedAt).toLocaleDateString()}</span>
                       </div>
                       <p className="text-xs text-muted-foreground" data-testid={`text-attachment-owner-${index}`}>
-                        {language === 'en' ? 'By' : 'Bởi'}: {attachment.submittedBy}
+                        {text('By', 'Bởi')}: {attachment.submittedBy}
                       </p>
                     </div>
                   </div>

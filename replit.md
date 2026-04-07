@@ -2,7 +2,7 @@
 
 ## Overview
 
-A full-stack web application for managing shrimp farming operations across multiple ponds. The system provides real-time monitoring, daily reporting, alerts, and bilingual support (English/Vietnamese). It features role-based access control with three user levels (Admin, Manager, Employee), pond status tracking, sensor data visualization, an AI-assisted farm chatbot, and comprehensive inventory management. The system is designed for scalability and aims to streamline farm operations, improve data-driven decision-making, and enhance productivity in shrimp aquaculture.
+A full-stack web application for managing shrimp farming operations across multiple ponds. The system provides real-time monitoring, daily reporting, alerts, and trilingual support (English/Vietnamese/Korean). It features role-based access control with three user levels (Admin, Manager, Employee), pond status tracking, sensor data visualization, an AI-assisted farm chatbot, and comprehensive inventory management. The system is designed for scalability and aims to streamline farm operations, improve data-driven decision-making, and enhance productivity in shrimp aquaculture.
 
 ## User Preferences
 
@@ -39,7 +39,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Key Design Decisions
 - **Monorepo Structure**: Client and server share types via `shared/` for type safety.
-- **Bilingual Support**: UI supports English and Vietnamese via translation keys.
+- **Trilingual Support**: UI supports English, Vietnamese, and Korean via `text()` helper with Korean fallback to English.
 - **Component Library**: shadcn/ui for consistent, accessible UI.
 - **Data Migration System**: Robust Excel migration for historical data, handling variable layouts, pond transfer chains, data normalization, and conflict resolution.
 - **Pond Transfer Enrichment**: Automatically parses Vietnamese notes to extract and enrich transfer details like biomass, shrimp size, and count.
@@ -47,7 +47,9 @@ Preferred communication style: Simple, everyday language.
 - **Transfer-Aware Biomass**: Net Biomass formula accounts for transfers (in/out with transfer mortality) and harvests: `Food Fed - Mortality + Transfer In (net) - Transfer Out - Harvested`.
 - **Comprehensive Daily Reports**: Enhanced daily report forms to capture detailed water chemistry, multi-feed types, PCR test results, diagnoses, treatments, and supplements.
 - **Advanced Trending Analysis**: Dashboard features granular filtering for ponds, metrics, diagnoses, and treatments with overlaid diagnosis event markers on charts.
-- **Harvest Tracking**: Enhanced harvest tracking with date range selection, aggregated data calculation (feed, mortality, biomass), water quality snapshots, media collection, and public shareable summaries with QR codes.
+- **Harvest Tracking**: Enhanced harvest tracking with date range selection, aggregated data calculation (feed, mortality, biomass), water quality snapshots, shrimp size (g), media collection, and public shareable summaries with QR codes.
+- **Data Verification Service**: Server-side service (`server/services/dataVerificationService.ts`) that checks for missing feed data, missing water quality, consecutive missing report days, and abnormal mortality spikes. Triggered via `POST /api/data-verification/run` from the Alerts page.
+- **Pond Source Information**: Ponds have fields for genetic line, hatchery, post-larva stage/age, farm source, harvest category, and media uploads. Editable from pond details page. Displayed on public harvest QR page.
 
 ## External Dependencies
 

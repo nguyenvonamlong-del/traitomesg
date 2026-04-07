@@ -49,10 +49,10 @@ function getDateRange(preset: string, startDate: string, endDate: string) {
 }
 
 export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTableProps) {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { dailyReports: allDailyReports, harvests: allHarvests } = useAppData();
   const [copied, setCopied] = useState(false);
-  const [datePreset, setDatePreset] = useState<'last7' | 'last30' | 'last90' | 'custom'>('last30');
+  const [datePreset, setDatePreset] = useState<'all' | 'last7' | 'last30' | 'last90' | 'custom'>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
@@ -119,7 +119,7 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
   }, [filteredReports, sortConfig]);
 
   const copyTableData = () => {
-    const headers = ['Pond', 'Date', 'DOC', 'Size', 'ADG', 'Feed', 'Feeds', 'Mortality', 'Harvested', 'DO', 'Temp', 'pH', 'Treatments', 'Supplements'];
+    const headers = ['Pond', 'Date', 'DOC', 'Size', 'ADG', 'Feed', 'Feeds', 'Mortality', 'Harvested', 'DO', 'Temp', 'pH', 'NO2', 'NH3', 'Salinity', 'Alkalinity', 'Treatments', 'Supplements'];
     const rows = sortedReports.map((r) => {
       const harvestKey = `${r.pondId}_${r.date}`;
       const harvestedAmount = harvestsByPondDate.get(harvestKey) || 0;
@@ -136,6 +136,10 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
         r.dissolvedOxygen.toFixed(1),
         r.temperature.toFixed(1),
         r.pH.toFixed(2),
+        (r as any).no2MgL != null ? Number((r as any).no2MgL).toFixed(3) : '',
+        (r as any).nh3MgL != null ? Number((r as any).nh3MgL).toFixed(3) : '',
+        (r as any).salinity != null ? Number((r as any).salinity).toFixed(1) : '',
+        (r as any).alkalinityMgL != null ? Number((r as any).alkalinityMgL).toFixed(0) : '',
         r.treatments?.map((t: any) => `${t.typeName || t.typeKey || ''}${t.dosage ? ` ${t.dosage}${t.unit ? t.unit : ''}` : ''}`).join(', ') || '',
         r.supplements?.map((s: any) => `${s.typeName || s.typeKey || ''}${s.dosage ? ` ${s.dosage}${s.unit ? s.unit : ''}` : ''}`).join(', ') || '',
       ].join('\t');
@@ -152,20 +156,20 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
             <CardTitle className="text-lg">
-              {title || (language === 'en' ? 'Raw Data' : 'Dữ liệu thô')}
+              {title || (text('Raw Data', 'Dữ liệu thô'))}
             </CardTitle>
             <Button variant="outline" size="sm" onClick={copyTableData} data-testid={`button-copy-${idPrefix}-data`}>
               {copied ? <Check className="h-4 w-4 mr-1" /> : <Copy className="h-4 w-4 mr-1" />}
-              {copied ? (language === 'en' ? 'Copied!' : 'Đã sao chép!') : (language === 'en' ? 'Copy' : 'Sao chép')}
+              {copied ? (text('Copied!', 'Đã sao chép!')) : (text('Copy', 'Sao chép'))}
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              <span className="text-sm text-muted-foreground">{text('Date Range:', 'Khoảng thời gian:')}</span>
             </div>
             <div className="flex flex-wrap gap-1">
-              {(['last7', 'last30', 'last90', 'custom'] as const).map((preset) => (
+              {(['all', 'last7', 'last30', 'last90', 'custom'] as const).map((preset) => (
                 <Button
                   key={preset}
                   size="sm"
@@ -173,10 +177,11 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
                   onClick={() => setDatePreset(preset)}
                   data-testid={`button-${idPrefix}-${preset}`}
                 >
-                  {preset === 'last7' ? (language === 'en' ? 'Last 7 days' : '7 ngày') :
-                   preset === 'last30' ? (language === 'en' ? 'Last 30 days' : '30 ngày') :
-                   preset === 'last90' ? (language === 'en' ? 'Last 90 days' : '90 ngày') :
-                   (language === 'en' ? 'Custom' : 'Tùy chỉnh')}
+                  {preset === 'all' ? (text('All', 'Tất cả')) :
+                   preset === 'last7' ? (text('Last 7 days', '7 ngày')) :
+                   preset === 'last30' ? (text('Last 30 days', '30 ngày')) :
+                   preset === 'last90' ? (text('Last 90 days', '90 ngày')) :
+                   (text('Custom', 'Tùy chỉnh'))}
                 </Button>
               ))}
             </div>
@@ -208,7 +213,7 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
             <Table>
               <TableHeader>
                 <TableRow>
-                  {['pondId', 'date', 'doc', 'sizeG', 'adgGPerDay', 'foodAmount', 'numberOfFeed', 'mortalityKg', 'harvestedKg', 'dissolvedOxygen', 'temperature', 'pH', 'treatments', 'supplements'].map((key) => (
+                  {['pondId', 'date', 'doc', 'sizeG', 'adgGPerDay', 'foodAmount', 'numberOfFeed', 'mortalityKg', 'harvestedKg', 'dissolvedOxygen', 'temperature', 'pH', 'no2MgL', 'nh3MgL', 'salinity', 'alkalinityMgL', 'treatments', 'supplements'].map((key) => (
                     <TableHead
                       key={key}
                       className="cursor-pointer hover:bg-muted/50"
@@ -216,19 +221,23 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
                     >
                       <div className="flex items-center gap-1">
                         {key === 'pondId' ? 'Pond' :
-                         key === 'date' ? (language === 'en' ? 'Date' : 'Ngày') :
+                         key === 'date' ? (text('Date', 'Ngày')) :
                          key === 'doc' ? 'DOC' :
                          key === 'sizeG' ? 'Size' :
                          key === 'adgGPerDay' ? 'ADG' :
                          key === 'foodAmount' ? 'Feed' :
                          key === 'numberOfFeed' ? 'Feeds' :
                          key === 'mortalityKg' ? 'Mortality' :
-                         key === 'harvestedKg' ? (language === 'en' ? 'Harvested' : 'Thu hoạch') :
+                         key === 'harvestedKg' ? (text('Harvested', 'Thu hoạch')) :
                          key === 'dissolvedOxygen' ? 'DO' :
                          key === 'temperature' ? 'Temp' :
                          key === 'pH' ? 'pH' :
-                         key === 'treatments' ? (language === 'en' ? 'Treat.' : 'Đ.Trị') :
-                         (language === 'en' ? 'Suppl.' : 'B.Sung')}
+                         key === 'no2MgL' ? 'NO₂' :
+                         key === 'nh3MgL' ? 'NH₃' :
+                         key === 'salinity' ? (text('Sal.', 'Mặn')) :
+                         key === 'alkalinityMgL' ? 'Alk.' :
+                         key === 'treatments' ? (text('Treat.', 'Đ.Trị')) :
+                         (text('Suppl.', 'B.Sung'))}
                         {sortConfig?.key === key && (
                           <span className="text-xs">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
                         )}
@@ -264,6 +273,10 @@ export function RawDataTable({ pondId, idPrefix = 'raw', title }: RawDataTablePr
                       <TableCell>{report.dissolvedOxygen.toFixed(1)}</TableCell>
                       <TableCell>{report.temperature.toFixed(1)}</TableCell>
                       <TableCell>{report.pH.toFixed(2)}</TableCell>
+                      <TableCell className="text-xs">{(report as any).no2MgL != null && (report as any).no2MgL > 0 ? Number((report as any).no2MgL).toFixed(3) : '-'}</TableCell>
+                      <TableCell className="text-xs">{(report as any).nh3MgL != null && (report as any).nh3MgL > 0 ? Number((report as any).nh3MgL).toFixed(3) : '-'}</TableCell>
+                      <TableCell className="text-xs">{(report as any).salinity != null && (report as any).salinity > 0 ? Number((report as any).salinity).toFixed(1) : '-'}</TableCell>
+                      <TableCell className="text-xs">{(report as any).alkalinityMgL != null && (report as any).alkalinityMgL > 0 ? Number((report as any).alkalinityMgL).toFixed(0) : '-'}</TableCell>
                       <TableCell>
                         {report.treatments?.length ? (
                           <div className="flex flex-col gap-0.5">

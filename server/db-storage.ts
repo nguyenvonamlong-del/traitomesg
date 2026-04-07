@@ -175,6 +175,13 @@ export class DatabaseStorage implements IStorage {
     if (updates.depthM !== undefined) updateData.depthM = updates.depthM;
     if (updates.groupZone !== undefined) updateData.groupZone = updates.groupZone;
     if (updates.assignedTo !== undefined) updateData.assignedTo = updates.assignedTo;
+    if (updates.geneticLine !== undefined) updateData.geneticLine = updates.geneticLine;
+    if (updates.hatchery !== undefined) updateData.hatchery = updates.hatchery;
+    if (updates.postLarvaStage !== undefined) updateData.postLarvaStage = updates.postLarvaStage;
+    if (updates.postLarvaAge !== undefined) updateData.postLarvaAge = updates.postLarvaAge;
+    if (updates.farmSource !== undefined) updateData.farmSource = updates.farmSource;
+    if (updates.harvestCategory !== undefined) updateData.harvestCategory = updates.harvestCategory;
+    if (updates.mediaUrls !== undefined) updateData.mediaUrls = updates.mediaUrls;
 
     if (updates.pondId && updates.pondId !== pondId) {
       const [oldPond] = await db.select().from(pondsTable).where(eq(pondsTable.pondId, pondId));
@@ -372,6 +379,21 @@ export class DatabaseStorage implements IStorage {
   async getAlerts(): Promise<Alert[]> {
     const alerts = await db.select().from(alertsTable);
     return alerts.map(a => this.mapAlert(a));
+  }
+
+  async createAlert(alert: Omit<Alert, 'id'>): Promise<Alert> {
+    const id = `alert-${randomUUID()}`;
+    const [newAlert] = await db.insert(alertsTable).values({
+      id,
+      type: alert.type,
+      severity: alert.severity,
+      pondId: alert.pondId,
+      message: alert.message,
+      status: alert.status || 'OPEN',
+      assignedTo: alert.assignedTo || null,
+      createdAt: new Date(alert.createdAt),
+    }).returning();
+    return this.mapAlert(newAlert);
   }
 
   async updateAlertStatus(alertId: string, status: string, resolvedAt?: string): Promise<Alert | undefined> {
@@ -735,6 +757,7 @@ export class DatabaseStorage implements IStorage {
       totalMortalityKg: harvest.totalMortalityKg,
       biomassKg: harvest.biomassKg,
       shrimpTypeKey: harvest.shrimpTypeKey,
+      shrimpSizeG: harvest.shrimpSizeG,
       dissolvedOxygen: harvest.dissolvedOxygen,
       temperature: harvest.temperature,
       pH: harvest.pH,
@@ -762,6 +785,7 @@ export class DatabaseStorage implements IStorage {
       totalMortalityKg: h.totalMortalityKg || undefined,
       biomassKg: h.biomassKg || undefined,
       shrimpTypeKey: h.shrimpTypeKey || undefined,
+      shrimpSizeG: h.shrimpSizeG || undefined,
       dissolvedOxygen: h.dissolvedOxygen || undefined,
       temperature: h.temperature || undefined,
       pH: h.pH || undefined,
@@ -824,6 +848,13 @@ export class DatabaseStorage implements IStorage {
       assignedTo: p.assignedTo || undefined,
       stockingCount: p.stockingCount,
       isOriginalStock: p.isOriginalStock ?? true,
+      geneticLine: p.geneticLine || undefined,
+      hatchery: p.hatchery || undefined,
+      postLarvaStage: p.postLarvaStage || undefined,
+      postLarvaAge: p.postLarvaAge || undefined,
+      farmSource: p.farmSource || undefined,
+      harvestCategory: p.harvestCategory || undefined,
+      mediaUrls: (p.mediaUrls as Array<{ url: string; type: string; label?: string }>) || undefined,
     };
   }
 

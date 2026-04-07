@@ -25,6 +25,13 @@ export const pondsTable = pgTable("ponds", {
   assignedTo: varchar("assigned_to", { length: 50 }),
   stockingCount: integer("stocking_count"),
   isOriginalStock: boolean("is_original_stock").default(true),
+  geneticLine: varchar("genetic_line", { length: 200 }),
+  hatchery: varchar("hatchery", { length: 200 }),
+  postLarvaStage: varchar("post_larva_stage", { length: 100 }),
+  postLarvaAge: integer("post_larva_age"),
+  farmSource: varchar("farm_source", { length: 200 }),
+  harvestCategory: varchar("harvest_category", { length: 100 }),
+  mediaUrls: jsonb("media_urls").default([]),
 });
 
 export const sensorReadingsTable = pgTable("sensor_readings", {
@@ -120,6 +127,7 @@ export const harvestsTable = pgTable("harvests", {
   totalMortalityKg: real("total_mortality_kg").default(0),
   biomassKg: real("biomass_kg").default(0),
   shrimpTypeKey: varchar("shrimp_type_key", { length: 50 }),
+  shrimpSizeG: real("shrimp_size_g"),
   dissolvedOxygen: real("dissolved_oxygen"),
   temperature: real("temperature"),
   pH: real("ph"),
@@ -302,6 +310,13 @@ export interface Pond {
   assignedTo?: string;
   stockingCount?: number | null;
   isOriginalStock?: boolean;
+  geneticLine?: string;
+  hatchery?: string;
+  postLarvaStage?: string;
+  postLarvaAge?: number;
+  farmSource?: string;
+  harvestCategory?: string;
+  mediaUrls?: Array<{ url: string; type: string; label?: string }>;
 }
 
 // Sensor reading interface
@@ -443,6 +458,7 @@ export interface Harvest {
   totalMortalityKg?: number;
   biomassKg?: number;
   shrimpTypeKey?: string;
+  shrimpSizeG?: number;
   dissolvedOxygen?: number;
   temperature?: number;
   pH?: number;
@@ -683,6 +699,17 @@ export const pondUpdateSchema = z.object({
   sizeM2: z.number().positive().optional(),
   depthM: z.number().positive().optional(),
   isActive: z.boolean().optional(),
+  geneticLine: z.string().optional(),
+  hatchery: z.string().optional(),
+  postLarvaStage: z.string().optional(),
+  postLarvaAge: z.number().int().min(0).optional(),
+  farmSource: z.string().optional(),
+  harvestCategory: z.string().optional(),
+  mediaUrls: z.array(z.object({
+    url: z.string(),
+    type: z.string(),
+    label: z.string().optional(),
+  })).optional(),
 });
 
 export type PondUpdateInput = z.infer<typeof pondUpdateSchema>;
@@ -703,6 +730,7 @@ export const harvestSchema = z.object({
   methodType: z.string().min(1, "Method type is required"),
   amountKg: z.number().min(0.1, "Amount must be at least 0.1 kg"),
   mortalityKg: z.number().min(0, "Mortality must be positive").default(0),
+  shrimpSizeG: z.number().min(0).optional(),
   notes: z.string().optional(),
   dateRangeType: z.enum(['SINCE_LAST_HARVEST', 'PAST_90_DAYS', 'PAST_30_DAYS']).default('SINCE_LAST_HARVEST'),
 });

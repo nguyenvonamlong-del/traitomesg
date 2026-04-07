@@ -172,6 +172,14 @@ function Header() {
               <span className="mr-2 font-bold text-xs">VI</span>
               Tiếng Việt
             </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setLanguage('ko')}
+              className={language === 'ko' ? 'bg-accent' : ''}
+              data-testid="menu-item-korean"
+            >
+              <span className="mr-2 font-bold text-xs">KO</span>
+              한국어
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -297,6 +305,13 @@ function MobileNav() {
               >
                 <span className="mr-2 font-bold text-xs">VI</span>
                 Tiếng Việt
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setLanguage('ko')}
+                className={language === 'ko' ? 'bg-accent' : ''}
+              >
+                <span className="mr-2 font-bold text-xs">KO</span>
+                한국어
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

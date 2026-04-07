@@ -72,7 +72,7 @@ export function TrendingAnalysisChart({
   title,
   description,
 }: TrendingAnalysisChartProps) {
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { dailyReports, harvests, diagnoses, diagnosisTypes, treatmentTypes, supplementTypes } = useAppData();
 
   // Get all pond IDs from daily reports
@@ -98,10 +98,14 @@ export function TrendingAnalysisChart({
     { key: 'adgGPerDay', label: t('metrics.adg') },
     { key: 'foodAmount', label: t('metrics.feed') },
     { key: 'mortalityKg', label: t('metrics.mortality') },
-    { key: 'harvestedAmount', label: language === 'en' ? 'Harvested Amount' : 'Sản lượng thu hoạch' },
+    { key: 'harvestedAmount', label: text('Harvested Amount', 'Sản lượng thu hoạch') },
     { key: 'temperature', label: t('metrics.temperature') },
     { key: 'dissolvedOxygen', label: t('metrics.dissolvedOxygen') },
     { key: 'pH', label: t('metrics.pH') },
+    { key: 'no2MgL', label: text('NO₂ (mg/L)', 'NO₂ (mg/L)') },
+    { key: 'nh3MgL', label: text('NH₃ (mg/L)', 'NH₃ (mg/L)') },
+    { key: 'salinity', label: text('Salinity (‰)', 'Độ mặn (‰)') },
+    { key: 'alkalinityMgL', label: text('Alkalinity (mg/L)', 'Kiềm (mg/L)') },
   ];
 
   const togglePond = (pondId: string) => {
@@ -235,12 +239,12 @@ export function TrendingAnalysisChart({
           {showDiagnoses ? (
             <>
               <EyeOff className="h-3 w-3 mr-1" />
-              {language === 'en' ? 'Hide Events' : 'Ẩn sự kiện'}
+              {text('Hide Events', 'Ẩn sự kiện')}
             </>
           ) : (
             <>
               <Eye className="h-3 w-3 mr-1" />
-              {language === 'en' ? 'Show Events' : 'Hiện sự kiện'}
+              {text('Show Events', 'Hiện sự kiện')}
             </>
           )}
         </Button>
@@ -251,14 +255,14 @@ export function TrendingAnalysisChart({
             <div>
               <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
                 <Waves className="h-4 w-4" />
-                {lockedPonds.length > 0 ? (language === 'en' ? 'Compare with Ponds' : 'So sánh với ao') : t('dashboard.selectPonds')}
+                {lockedPonds.length > 0 ? (text('Compare with Ponds', 'So sánh với ao')) : t('dashboard.selectPonds')}
               </h4>
               <ScrollArea className="h-40 border rounded-lg p-3">
                 <div className="space-y-2">
                   {lockedPonds.length > 0 && lockedPonds.map((id) => (
                     <div key={id} className="flex items-center gap-2 pb-2 border-b">
                       <Checkbox checked disabled />
-                      <label className="text-sm font-medium">{id} ({language === 'en' ? 'current' : 'hiện tại'})</label>
+                      <label className="text-sm font-medium">{id} ({text('current', 'hiện tại')})</label>
                     </div>
                   ))}
                   {pondIds.filter(id => !lockedPonds.includes(id)).map((pondId) => (
@@ -306,7 +310,7 @@ export function TrendingAnalysisChart({
           <div>
             <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
               <Stethoscope className="h-4 w-4 text-red-500" />
-              {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+              {text('Diagnoses', 'Chẩn đoán')}
             </h4>
             <ScrollArea className="h-40 border rounded-lg p-3">
               <div className="space-y-2">
@@ -330,12 +334,12 @@ export function TrendingAnalysisChart({
           <div>
             <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
               <Pill className="h-4 w-4 text-blue-500" />
-              {language === 'en' ? 'Treatments & Supplements' : 'Điều trị & Bổ sung'}
+              {text('Treatments & Supplements', 'Điều trị & Bổ sung')}
             </h4>
             <ScrollArea className="h-40 border rounded-lg p-3">
               <div className="space-y-2">
                 <div className="text-xs font-medium text-muted-foreground mb-1">
-                  {language === 'en' ? 'Treatments' : 'Điều trị'}
+                  {text('Treatments', 'Điều trị')}
                 </div>
                 {treatmentTypes.map((type) => (
                   <div key={type.key} className="flex items-center gap-2">
@@ -351,7 +355,7 @@ export function TrendingAnalysisChart({
                   </div>
                 ))}
                 <div className="text-xs font-medium text-muted-foreground mt-3 mb-1">
-                  {language === 'en' ? 'Supplements' : 'Bổ sung'}
+                  {text('Supplements', 'Bổ sung')}
                 </div>
                 {supplementTypes.map((type) => (
                   <div key={type.key} className="flex items-center gap-2">
@@ -375,7 +379,7 @@ export function TrendingAnalysisChart({
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">
-              {language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}
+              {text('Date Range:', 'Khoảng thời gian:')}
             </span>
             <div className="flex gap-1">
               <Badge
@@ -384,7 +388,7 @@ export function TrendingAnalysisChart({
                 onClick={() => setDatePreset('all')}
                 data-testid="badge-trend-all"
               >
-                {language === 'en' ? 'All' : 'Tất cả'}
+                {text('All', 'Tất cả')}
               </Badge>
               {(['last7', 'last30', 'last90'] as const).map((preset) => (
                 <Badge
@@ -395,16 +399,10 @@ export function TrendingAnalysisChart({
                   data-testid={`badge-trend-${preset}`}
                 >
                   {preset === 'last7'
-                    ? language === 'en'
-                      ? 'Last 7 Days'
-                      : '7 ngày'
+                    ? text('Last 7 Days', '7 ngày')
                     : preset === 'last30'
-                    ? language === 'en'
-                      ? 'Last 30 Days'
-                      : '30 ngày'
-                    : language === 'en'
-                    ? 'Last 90 Days'
-                    : '90 ngày'}
+                    ? text('Last 30 Days', '30 ngày')
+                    : text('Last 90 Days', '90 ngày')}
                 </Badge>
               ))}
               <Badge
@@ -413,7 +411,7 @@ export function TrendingAnalysisChart({
                 onClick={() => setDatePreset('custom')}
                 data-testid="badge-trend-custom"
               >
-                {language === 'en' ? 'Custom' : 'Tùy chọn'}
+                {text('Custom', 'Tùy chọn')}
               </Badge>
             </div>
           </div>
@@ -546,9 +544,7 @@ export function TrendingAnalysisChart({
           <div className="mt-4 p-3 bg-muted/50 rounded-lg">
             <h5 className="text-sm font-medium mb-2 flex items-center gap-2">
               <Stethoscope className="h-4 w-4" />
-              {language === 'en'
-                ? 'Diagnosis Events (shown as markers)'
-                : 'Sự kiện chẩn đoán (hiển thị trên biểu đồ)'}
+              {text('Diagnosis Events (shown as markers)', 'Sự kiện chẩn đoán (hiển thị trên biểu đồ)')}
             </h5>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {relevantDiagnoses.map((d) => {

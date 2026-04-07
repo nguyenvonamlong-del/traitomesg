@@ -41,7 +41,7 @@ const COLORS = {
 };
 
 export default function DashboardPage() {
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { ponds, alerts, dailyReports, diagnoses, diagnosisTypes, treatmentTypes, supplementTypes, harvests } = useAppData();
 
   // Calculate metrics
@@ -102,7 +102,7 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-2xl font-bold" data-testid="text-dashboard-title">{t('dashboard.title')}</h1>
         <p className="text-muted-foreground">
-          {language === 'en' ? 'Overview of your shrimp farm operations' : 'Tổng quan hoạt động trang trại tôm'}
+          {text('Overview of your shrimp farm operations', 'Tổng quan hoạt động trang trại tôm', '새우 양식장 운영 현황')}
         </p>
       </div>
 
@@ -164,36 +164,34 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-primary" />
               <CardTitle className="text-lg" data-testid="title-recent-activities">
-                {language === 'en' ? 'Recent Activities' : 'Hoạt động gần đây'}
+                {text('Recent Activities', 'Hoạt động gần đây', '최근 활동')}
               </CardTitle>
             </div>
             {pondsWithoutReportsToday.length > 0 && (
               <Badge variant="destructive" data-testid="badge-missing-reports">
-                {pondsWithoutReportsToday.length} {language === 'en' ? 'ponds without reports today' : 'ao chưa có báo cáo hôm nay'}
+                {pondsWithoutReportsToday.length} {text('ponds without reports today', 'ao chưa có báo cáo hôm nay', '개 양식장 미보고')}
               </Badge>
             )}
           </div>
           <CardDescription>
-            {language === 'en' 
-              ? 'Recent daily report submissions with health status changes'
-              : 'Các báo cáo hàng ngày gần đây với thay đổi trạng thái sức khỏe'}
+            {text('Recent daily report submissions with health status changes', 'Các báo cáo hàng ngày gần đây với thay đổi trạng thái sức khỏe', '최근 일일 보고서 제출 및 상태 변경')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {recentReports.length === 0 ? (
             <div className="text-center text-muted-foreground py-8">
-              {language === 'en' ? 'No reports submitted yet.' : 'Chưa có báo cáo nào được gửi.'}
+              {text('No reports submitted yet.', 'Chưa có báo cáo nào được gửi.', '보고서가 없습니다.')}
             </div>
           ) : (
             <div className="h-64 overflow-auto">
               <Table className="min-w-[600px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Timestamp' : 'Thời gian'}</TableHead>
-                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Owner' : 'Người gửi'}</TableHead>
-                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Pond' : 'Ao'}</TableHead>
-                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'DOC' : 'DOC'}</TableHead>
-                    <TableHead className="whitespace-nowrap">{language === 'en' ? 'Status Change' : 'Thay đổi TT'}</TableHead>
+                    <TableHead className="whitespace-nowrap">{text('Timestamp', 'Thời gian', '시간')}</TableHead>
+                    <TableHead className="whitespace-nowrap">{text('Owner', 'Người gửi', '담당자')}</TableHead>
+                    <TableHead className="whitespace-nowrap">{text('Pond', 'Ao', '양식장')}</TableHead>
+                    <TableHead className="whitespace-nowrap">{text('DOC', 'DOC', 'DOC')}</TableHead>
+                    <TableHead className="whitespace-nowrap">{text('Status Change', 'Thay đổi TT', '상태 변경')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -202,10 +200,10 @@ export default function DashboardPage() {
                       if (!status) return null;
                       const variant = status === 'GOOD' ? 'default' : status === 'OBSERVING' ? 'secondary' : 'destructive';
                       const label = status === 'GOOD' 
-                        ? (language === 'en' ? 'Good' : 'Tốt')
+                        ? text('Good', 'Tốt', '양호')
                         : status === 'OBSERVING' 
-                          ? (language === 'en' ? 'Observing' : 'Theo dõi')
-                          : (language === 'en' ? 'Bad' : 'Kém');
+                          ? text('Observing', 'Theo dõi', '관찰')
+                          : text('Bad', 'Kém', '위험');
                       return <Badge variant={variant} className="text-xs">{label}</Badge>;
                     };
                     
@@ -247,9 +245,11 @@ export default function DashboardPage() {
           {pondsWithoutReportsToday.length > 0 && (
             <div className="mt-4 p-3 rounded-lg bg-muted/50 border">
               <p className="text-sm font-medium mb-2" data-testid="text-missing-reports-title">
-                {language === 'en' 
-                  ? `${pondsWithoutReportsToday.length} ponds without daily reports today:`
-                  : `${pondsWithoutReportsToday.length} ao chưa có báo cáo hôm nay:`}
+                {text(
+                  `${pondsWithoutReportsToday.length} ponds without daily reports today:`,
+                  `${pondsWithoutReportsToday.length} ao chưa có báo cáo hôm nay:`,
+                  `${pondsWithoutReportsToday.length}개 양식장 미보고:`
+                )}
               </p>
               <div className="flex flex-wrap gap-1">
                 {pondsWithoutReportsToday.slice(0, 20).map(pondId => (
@@ -259,7 +259,7 @@ export default function DashboardPage() {
                 ))}
                 {pondsWithoutReportsToday.length > 20 && (
                   <Badge variant="secondary" className="text-xs">
-                    +{pondsWithoutReportsToday.length - 20} {language === 'en' ? 'more' : 'nữa'}
+                    +{pondsWithoutReportsToday.length - 20} {text('more', 'nữa', '더')}
                   </Badge>
                 )}
               </div>
@@ -354,7 +354,7 @@ export default function DashboardPage() {
                           <span>{alert.status}</span>
                           {alert.assignedTo && (
                             <span className="text-muted-foreground">
-                              {language === 'en' ? 'Assigned:' : 'Giao:'} {alert.assignedTo}
+                              {text('Assigned:', 'Giao:', '담당:')} {alert.assignedTo}
                             </span>
                           )}
                         </div>

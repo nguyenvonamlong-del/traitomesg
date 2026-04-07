@@ -73,7 +73,7 @@ const extendedReportSchema = dailyReportSchema.extend({
 type ExtendedReportInput = z.infer<typeof extendedReportSchema>;
 
 export default function DailyReportPage() {
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { ponds, treatmentTypes, supplementTypes, diagnosisTypes, feedTypes } = useAppData();
   const { user, canAccessPond } = useAuth();
   const { toast } = useToast();
@@ -165,10 +165,8 @@ export default function DailyReportPage() {
       
       setIsSuccess(true);
       toast({
-        title: language === 'en' ? 'Report Submitted' : 'Báo cáo đã gửi',
-        description: language === 'en'
-          ? `Daily report for ${data.pondId} has been saved.`
-          : `Báo cáo hàng ngày cho ${data.pondId} đã được lưu.`,
+        title: text('Report Submitted', 'Báo cáo đã gửi'),
+        description: text(`Daily report for ${data.pondId} has been saved.`, `Báo cáo hàng ngày cho ${data.pondId} đã được lưu.`),
       });
 
       setTimeout(() => {
@@ -179,8 +177,8 @@ export default function DailyReportPage() {
       }, 2000);
     } catch (error: any) {
       toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
-        description: error.message || (language === 'en' ? 'Failed to submit report' : 'Không thể gửi báo cáo'),
+        title: text('Error', 'Lỗi'),
+        description: error.message || (text('Failed to submit report', 'Không thể gửi báo cáo')),
         variant: 'destructive',
       });
     } finally {
@@ -216,7 +214,7 @@ export default function DailyReportPage() {
       <div>
         <h1 className="text-2xl font-bold" data-testid="text-report-title">{t('report.title')}</h1>
         <p className="text-muted-foreground">
-          {language === 'en' ? 'Submit daily pond metrics and observations' : 'Gửi số liệu và quan sát hàng ngày'}
+          {text('Submit daily pond metrics and observations', 'Gửi số liệu và quan sát hàng ngày')}
         </p>
       </div>
 
@@ -227,10 +225,10 @@ export default function DailyReportPage() {
               <Check className="h-8 w-8 text-green-500" />
             </div>
             <h3 className="text-lg font-semibold mb-2">
-              {language === 'en' ? 'Report Submitted Successfully!' : 'Báo cáo đã được gửi thành công!'}
+              {text('Report Submitted Successfully!', 'Báo cáo đã được gửi thành công!')}
             </h3>
             <p className="text-muted-foreground">
-              {language === 'en' ? 'You can submit another report or return to dashboard.' : 'Bạn có thể gửi báo cáo khác hoặc quay lại bảng điều khiển.'}
+              {text('You can submit another report or return to dashboard.', 'Bạn có thể gửi báo cáo khác hoặc quay lại bảng điều khiển.')}
             </p>
           </CardContent>
         </Card>
@@ -242,7 +240,7 @@ export default function DailyReportPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="h-5 w-5" />
-                  {language === 'en' ? 'Basic Information' : 'Thông tin cơ bản'}
+                  {text('Basic Information', 'Thông tin cơ bản')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid sm:grid-cols-3 gap-4">
@@ -255,7 +253,7 @@ export default function DailyReportPage() {
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-pond">
-                            <SelectValue placeholder={language === 'en' ? 'Select pond' : 'Chọn ao'} />
+                            <SelectValue placeholder={text('Select pond', 'Chọn ao')} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -353,10 +351,10 @@ export default function DailyReportPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Heart className="h-5 w-5" />
-                  {language === 'en' ? 'Health Status' : 'Tình trạng sức khỏe'}
+                  {text('Health Status', 'Tình trạng sức khỏe')}
                 </CardTitle>
                 <CardDescription>
-                  {language === 'en' ? 'Overall health assessment of the shrimp' : 'Đánh giá tổng quan sức khỏe tôm'}
+                  {text('Overall health assessment of the shrimp', 'Đánh giá tổng quan sức khỏe tôm')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid sm:grid-cols-2 gap-4">
@@ -365,7 +363,7 @@ export default function DailyReportPage() {
                   name="healthStatus"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Health Status' : 'Tình trạng sức khỏe'}</FormLabel>
+                      <FormLabel>{text('Health Status', 'Tình trạng sức khỏe')}</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-health-status">
@@ -374,13 +372,13 @@ export default function DailyReportPage() {
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="GOOD">
-                            <span className="text-green-600">{language === 'en' ? 'Good' : 'Tốt'}</span>
+                            <span className="text-green-600">{text('Good', 'Tốt')}</span>
                           </SelectItem>
                           <SelectItem value="OBSERVING">
-                            <span className="text-yellow-600">{language === 'en' ? 'Observing' : 'Đang theo dõi'}</span>
+                            <span className="text-yellow-600">{text('Observing', 'Đang theo dõi')}</span>
                           </SelectItem>
                           <SelectItem value="BAD">
-                            <span className="text-red-600">{language === 'en' ? 'Bad' : 'Xấu'}</span>
+                            <span className="text-red-600">{text('Bad', 'Xấu')}</span>
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -394,7 +392,7 @@ export default function DailyReportPage() {
                   name="mortalityKg"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Mortality (kg)' : 'Tỷ lệ chết (kg)'}</FormLabel>
+                      <FormLabel>{text('Mortality (kg)', 'Tỷ lệ chết (kg)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -415,7 +413,7 @@ export default function DailyReportPage() {
                   name="harvestedAmountKg"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Harvested Amount (kg)' : 'Sản lượng thu hoạch (kg)'}</FormLabel>
+                      <FormLabel>{text('Harvested Amount (kg)', 'Sản lượng thu hoạch (kg)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -437,7 +435,7 @@ export default function DailyReportPage() {
             {/* Growth Metrics */}
             <Card>
               <CardHeader>
-                <CardTitle>{language === 'en' ? 'Growth Metrics' : 'Chỉ số tăng trưởng'}</CardTitle>
+                <CardTitle>{text('Growth Metrics', 'Chỉ số tăng trưởng')}</CardTitle>
               </CardHeader>
               <CardContent className="grid sm:grid-cols-2 gap-4">
                 <FormField
@@ -445,7 +443,7 @@ export default function DailyReportPage() {
                   name="sizeG"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Size (g)' : 'Kích thước (g)'}</FormLabel>
+                      <FormLabel>{text('Size (g)', 'Kích thước (g)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -487,7 +485,7 @@ export default function DailyReportPage() {
             {/* Feed Info */}
             <Card>
               <CardHeader>
-                <CardTitle>{language === 'en' ? 'Feed Information' : 'Thông tin thức ăn'}</CardTitle>
+                <CardTitle>{text('Feed Information', 'Thông tin thức ăn')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid sm:grid-cols-3 gap-4">
@@ -496,11 +494,11 @@ export default function DailyReportPage() {
                     name="feedTypeKey"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{language === 'en' ? 'Primary Feed Type' : 'Loại thức ăn chính'}</FormLabel>
+                        <FormLabel>{text('Primary Feed Type', 'Loại thức ăn chính')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-feed-type">
-                              <SelectValue placeholder={language === 'en' ? 'Select feed type' : 'Chọn loại thức ăn'} />
+                              <SelectValue placeholder={text('Select feed type', 'Chọn loại thức ăn')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -521,7 +519,7 @@ export default function DailyReportPage() {
                     name="foodAmount"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{language === 'en' ? 'Feed Amount (kg)' : 'Lượng thức ăn (kg)'}</FormLabel>
+                        <FormLabel>{text('Feed Amount (kg)', 'Lượng thức ăn (kg)')}</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
@@ -542,7 +540,7 @@ export default function DailyReportPage() {
                     name="numberOfFeed"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{language === 'en' ? 'Number of Feeds' : 'Số lần cho ăn'}</FormLabel>
+                        <FormLabel>{text('Number of Feeds', 'Số lần cho ăn')}</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
@@ -559,7 +557,7 @@ export default function DailyReportPage() {
                 </div>
 
                 <div>
-                  <FormLabel className="mb-2 block">{language === 'en' ? 'Feed Types Used' : 'Các loại thức ăn sử dụng'}</FormLabel>
+                  <FormLabel className="mb-2 block">{text('Feed Types Used', 'Các loại thức ăn sử dụng')}</FormLabel>
                   <div className="flex flex-wrap gap-3">
                     {feedTypes.map((type) => (
                       <label key={type.key} className="flex items-center gap-2 cursor-pointer" data-testid={`checkbox-feed-${type.key}`}>
@@ -593,7 +591,7 @@ export default function DailyReportPage() {
                 <div>
                   <CardTitle>{t('report.treatments')}</CardTitle>
                   <CardDescription>
-                    {language === 'en' ? 'Add any treatments applied' : 'Thêm các điều trị đã áp dụng'}
+                    {text('Add any treatments applied', 'Thêm các điều trị đã áp dụng')}
                   </CardDescription>
                 </div>
                 <Button
@@ -610,7 +608,7 @@ export default function DailyReportPage() {
               <CardContent>
                 {treatmentFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    {language === 'en' ? 'No treatments added' : 'Chưa có điều trị'}
+                    {text('No treatments added', 'Chưa có điều trị')}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -621,7 +619,7 @@ export default function DailyReportPage() {
                           name={`treatments.${index}.typeKey`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Type' : 'Loại'}</FormLabel>
+                              <FormLabel>{text('Type', 'Loại')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger>
@@ -644,7 +642,7 @@ export default function DailyReportPage() {
                           name={`treatments.${index}.dosage`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Dosage' : 'Liều lượng'}</FormLabel>
+                              <FormLabel>{text('Dosage', 'Liều lượng')}</FormLabel>
                               <FormControl>
                                 <Input
                                   type="number"
@@ -661,7 +659,7 @@ export default function DailyReportPage() {
                           name={`treatments.${index}.unit`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Unit' : 'Đơn vị'}</FormLabel>
+                              <FormLabel>{text('Unit', 'Đơn vị')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger>
@@ -684,7 +682,7 @@ export default function DailyReportPage() {
                           name={`treatments.${index}.notes`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormLabel>{text('Notes', 'Ghi chú')}</FormLabel>
                               <FormControl>
                                 <Input {...field} />
                               </FormControl>
@@ -715,7 +713,7 @@ export default function DailyReportPage() {
                 <div>
                   <CardTitle>{t('report.supplements')}</CardTitle>
                   <CardDescription>
-                    {language === 'en' ? 'Add any supplements applied' : 'Thêm các chất bổ sung đã sử dụng'}
+                    {text('Add any supplements applied', 'Thêm các chất bổ sung đã sử dụng')}
                   </CardDescription>
                 </div>
                 <Button
@@ -732,7 +730,7 @@ export default function DailyReportPage() {
               <CardContent>
                 {supplementFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    {language === 'en' ? 'No supplements added' : 'Chưa có chất bổ sung'}
+                    {text('No supplements added', 'Chưa có chất bổ sung')}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -743,7 +741,7 @@ export default function DailyReportPage() {
                           name={`supplements.${index}.typeKey`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Type' : 'Loại'}</FormLabel>
+                              <FormLabel>{text('Type', 'Loại')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger>
@@ -766,7 +764,7 @@ export default function DailyReportPage() {
                           name={`supplements.${index}.dosage`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Dosage' : 'Liều lượng'}</FormLabel>
+                              <FormLabel>{text('Dosage', 'Liều lượng')}</FormLabel>
                               <FormControl>
                                 <Input
                                   type="number"
@@ -783,7 +781,7 @@ export default function DailyReportPage() {
                           name={`supplements.${index}.unit`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Unit' : 'Đơn vị'}</FormLabel>
+                              <FormLabel>{text('Unit', 'Đơn vị')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger>
@@ -806,7 +804,7 @@ export default function DailyReportPage() {
                           name={`supplements.${index}.notes`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormLabel>{text('Notes', 'Ghi chú')}</FormLabel>
                               <FormControl>
                                 <Input {...field} />
                               </FormControl>
@@ -836,12 +834,10 @@ export default function DailyReportPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Image className="h-5 w-5" />
-                  {language === 'en' ? 'Photos & Videos' : 'Ảnh & Video'}
+                  {text('Photos & Videos', 'Ảnh & Video')}
                 </CardTitle>
                 <CardDescription>
-                  {language === 'en' 
-                    ? 'Upload photos or videos of the pond condition' 
-                    : 'Tải lên ảnh hoặc video về tình trạng ao'}
+                  {text('Upload photos or videos of the pond condition', 'Tải lên ảnh hoặc video về tình trạng ao')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -889,16 +885,14 @@ export default function DailyReportPage() {
                         }));
                         setAttachments((prev) => [...prev, ...newAttachments]);
                         toast({
-                          title: language === 'en' ? 'Upload Complete' : 'Tải lên hoàn tất',
-                          description: language === 'en' 
-                            ? `${successful.length} file(s) uploaded successfully`
-                            : `${successful.length} tệp đã tải lên thành công`,
+                          title: text('Upload Complete', 'Tải lên hoàn tất'),
+                          description: text(`${successful.length} file(s) uploaded successfully`, `${successful.length} tệp đã tải lên thành công`),
                         });
                       }}
                       buttonClassName="gap-2"
                     >
                       <Image className="h-4 w-4" />
-                      {language === 'en' ? 'Upload Files' : 'Tải lên tệp'}
+                      {text('Upload Files', 'Tải lên tệp')}
                     </ObjectUploader>
                   </div>
 
@@ -937,7 +931,7 @@ export default function DailyReportPage() {
             {/* Observations */}
             <Card>
               <CardHeader>
-                <CardTitle>{language === 'en' ? 'Additional Observations' : 'Ghi chú thêm'}</CardTitle>
+                <CardTitle>{text('Additional Observations', 'Ghi chú thêm')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <FormField
@@ -947,7 +941,7 @@ export default function DailyReportPage() {
                     <FormItem>
                       <FormControl>
                         <Textarea
-                          placeholder={language === 'en' ? 'Any additional notes or observations...' : 'Ghi chú hoặc quan sát thêm...'}
+                          placeholder={text('Any additional notes or observations...', 'Ghi chú hoặc quan sát thêm...')}
                           className="min-h-24"
                           {...field}
                           data-testid="input-observations"
@@ -963,7 +957,7 @@ export default function DailyReportPage() {
             {/* Water Quality */}
             <Card>
               <CardHeader>
-                <CardTitle>{language === 'en' ? 'Water Quality' : 'Chất lượng nước'}</CardTitle>
+                <CardTitle>{text('Water Quality', 'Chất lượng nước')}</CardTitle>
               </CardHeader>
               <CardContent className="grid sm:grid-cols-3 gap-4">
                 <FormField
@@ -1037,7 +1031,7 @@ export default function DailyReportPage() {
                   name="salinity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Salinity (ppt)' : 'Độ mặn (ppt)'}</FormLabel>
+                      <FormLabel>{text('Salinity (ppt)', 'Độ mặn (ppt)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1059,7 +1053,7 @@ export default function DailyReportPage() {
                   name="turbidity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Turbidity (NTU)' : 'Độ đục (NTU)'}</FormLabel>
+                      <FormLabel>{text('Turbidity (NTU)', 'Độ đục (NTU)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1125,7 +1119,7 @@ export default function DailyReportPage() {
                   name="calciumMgL"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Calcium (mg/L)' : 'Canxi (mg/L)'}</FormLabel>
+                      <FormLabel>{text('Calcium (mg/L)', 'Canxi (mg/L)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1147,7 +1141,7 @@ export default function DailyReportPage() {
                   name="magnesiumMgL"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Magnesium (mg/L)' : 'Magiê (mg/L)'}</FormLabel>
+                      <FormLabel>{text('Magnesium (mg/L)', 'Magiê (mg/L)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1169,7 +1163,7 @@ export default function DailyReportPage() {
                   name="potassiumMgL"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Potassium (mg/L)' : 'Kali (mg/L)'}</FormLabel>
+                      <FormLabel>{text('Potassium (mg/L)', 'Kali (mg/L)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1191,7 +1185,7 @@ export default function DailyReportPage() {
                   name="alkalinityMgL"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Alkalinity (mg/L)' : 'Độ kiềm (mg/L)'}</FormLabel>
+                      <FormLabel>{text('Alkalinity (mg/L)', 'Độ kiềm (mg/L)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1213,7 +1207,7 @@ export default function DailyReportPage() {
                   name="waterChangePercent"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Water Change (%)' : 'Thay nước (%)'}</FormLabel>
+                      <FormLabel>{text('Water Change (%)', 'Thay nước (%)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -1239,10 +1233,10 @@ export default function DailyReportPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Stethoscope className="h-5 w-5" />
-                    {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+                    {text('Diagnoses', 'Chẩn đoán')}
                   </CardTitle>
                   <CardDescription>
-                    {language === 'en' ? 'Record any diseases or health issues' : 'Ghi nhận các bệnh hoặc vấn đề sức khỏe'}
+                    {text('Record any diseases or health issues', 'Ghi nhận các bệnh hoặc vấn đề sức khỏe')}
                   </CardDescription>
                 </div>
                 <Button
@@ -1253,13 +1247,13 @@ export default function DailyReportPage() {
                   data-testid="button-add-diagnosis"
                 >
                   <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Diagnosis' : 'Thêm chẩn đoán'}
+                  {text('Add Diagnosis', 'Thêm chẩn đoán')}
                 </Button>
               </CardHeader>
               <CardContent>
                 {diagnosisFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    {language === 'en' ? 'No diagnoses recorded' : 'Chưa có chẩn đoán'}
+                    {text('No diagnoses recorded', 'Chưa có chẩn đoán')}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -1270,11 +1264,11 @@ export default function DailyReportPage() {
                           name={`diagnoses.${index}.typeKey`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Disease' : 'Bệnh'}</FormLabel>
+                              <FormLabel>{text('Disease', 'Bệnh')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger data-testid={`select-diagnosis-type-${index}`}>
-                                    <SelectValue placeholder={language === 'en' ? 'Select disease' : 'Chọn bệnh'} />
+                                    <SelectValue placeholder={text('Select disease', 'Chọn bệnh')} />
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
@@ -1293,7 +1287,7 @@ export default function DailyReportPage() {
                           name={`diagnoses.${index}.severity`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Severity' : 'Mức độ'}</FormLabel>
+                              <FormLabel>{text('Severity', 'Mức độ')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger data-testid={`select-diagnosis-severity-${index}`}>
@@ -1302,13 +1296,13 @@ export default function DailyReportPage() {
                                 </FormControl>
                                 <SelectContent>
                                   <SelectItem value="LOW">
-                                    <span className="text-blue-600">{language === 'en' ? 'Low' : 'Thấp'}</span>
+                                    <span className="text-blue-600">{text('Low', 'Thấp')}</span>
                                   </SelectItem>
                                   <SelectItem value="MEDIUM">
-                                    <span className="text-yellow-600">{language === 'en' ? 'Medium' : 'Trung bình'}</span>
+                                    <span className="text-yellow-600">{text('Medium', 'Trung bình')}</span>
                                   </SelectItem>
                                   <SelectItem value="HIGH">
-                                    <span className="text-red-600">{language === 'en' ? 'High' : 'Cao'}</span>
+                                    <span className="text-red-600">{text('High', 'Cao')}</span>
                                   </SelectItem>
                                 </SelectContent>
                               </Select>
@@ -1320,9 +1314,9 @@ export default function DailyReportPage() {
                           name={`diagnoses.${index}.notes`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormLabel>{text('Notes', 'Ghi chú')}</FormLabel>
                               <FormControl>
-                                <Input {...field} placeholder={language === 'en' ? 'Additional notes' : 'Ghi chú thêm'} />
+                                <Input {...field} placeholder={text('Additional notes', 'Ghi chú thêm')} />
                               </FormControl>
                             </FormItem>
                           )}
@@ -1351,10 +1345,10 @@ export default function DailyReportPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <FlaskConical className="h-5 w-5" />
-                    {language === 'en' ? 'PCR Test Results' : 'Kết quả xét nghiệm PCR'}
+                    {text('PCR Test Results', 'Kết quả xét nghiệm PCR')}
                   </CardTitle>
                   <CardDescription>
-                    {language === 'en' ? 'Record PCR lab test results for disease screening' : 'Ghi nhận kết quả xét nghiệm PCR sàng lọc bệnh'}
+                    {text('Record PCR lab test results for disease screening', 'Ghi nhận kết quả xét nghiệm PCR sàng lọc bệnh')}
                   </CardDescription>
                 </div>
                 <Button
@@ -1365,13 +1359,13 @@ export default function DailyReportPage() {
                   data-testid="button-add-pcr"
                 >
                   <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add PCR' : 'Thêm PCR'}
+                  {text('Add PCR', 'Thêm PCR')}
                 </Button>
               </CardHeader>
               <CardContent>
                 {pcrFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    {language === 'en' ? 'No PCR tests recorded' : 'Chưa có xét nghiệm PCR'}
+                    {text('No PCR tests recorded', 'Chưa có xét nghiệm PCR')}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -1382,11 +1376,11 @@ export default function DailyReportPage() {
                           name={`pcrResults.${index}.diseaseCode`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Disease' : 'Bệnh'}</FormLabel>
+                              <FormLabel>{text('Disease', 'Bệnh')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger data-testid={`select-pcr-disease-${index}`}>
-                                    <SelectValue placeholder={language === 'en' ? 'Select disease' : 'Chọn bệnh'} />
+                                    <SelectValue placeholder={text('Select disease', 'Chọn bệnh')} />
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
@@ -1405,7 +1399,7 @@ export default function DailyReportPage() {
                           name={`pcrResults.${index}.result`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Result' : 'Kết quả'}</FormLabel>
+                              <FormLabel>{text('Result', 'Kết quả')}</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                   <SelectTrigger data-testid={`select-pcr-result-${index}`}>
@@ -1414,13 +1408,13 @@ export default function DailyReportPage() {
                                 </FormControl>
                                 <SelectContent>
                                   <SelectItem value="NEGATIVE">
-                                    <span className="text-green-600">{language === 'en' ? 'Negative' : 'Âm tính'}</span>
+                                    <span className="text-green-600">{text('Negative', 'Âm tính')}</span>
                                   </SelectItem>
                                   <SelectItem value="POSITIVE">
-                                    <span className="text-red-600">{language === 'en' ? 'Positive' : 'Dương tính'}</span>
+                                    <span className="text-red-600">{text('Positive', 'Dương tính')}</span>
                                   </SelectItem>
                                   <SelectItem value="INCONCLUSIVE">
-                                    <span className="text-yellow-600">{language === 'en' ? 'Inconclusive' : 'Chưa xác định'}</span>
+                                    <span className="text-yellow-600">{text('Inconclusive', 'Chưa xác định')}</span>
                                   </SelectItem>
                                 </SelectContent>
                               </Select>
@@ -1432,9 +1426,9 @@ export default function DailyReportPage() {
                           name={`pcrResults.${index}.labName`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Lab Name' : 'Tên phòng lab'}</FormLabel>
+                              <FormLabel>{text('Lab Name', 'Tên phòng lab')}</FormLabel>
                               <FormControl>
-                                <Input {...field} placeholder={language === 'en' ? 'Lab name' : 'Tên phòng lab'} />
+                                <Input {...field} placeholder={text('Lab name', 'Tên phòng lab')} />
                               </FormControl>
                             </FormItem>
                           )}
@@ -1444,9 +1438,9 @@ export default function DailyReportPage() {
                           name={`pcrResults.${index}.notes`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>{language === 'en' ? 'Notes' : 'Ghi chú'}</FormLabel>
+                              <FormLabel>{text('Notes', 'Ghi chú')}</FormLabel>
                               <FormControl>
-                                <Input {...field} placeholder={language === 'en' ? 'CT value, notes...' : 'Giá trị CT, ghi chú...'} />
+                                <Input {...field} placeholder={text('CT value, notes...', 'Giá trị CT, ghi chú...')} />
                               </FormControl>
                             </FormItem>
                           )}
@@ -1480,7 +1474,7 @@ export default function DailyReportPage() {
                 {isLoading ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    {language === 'en' ? 'Submitting...' : 'Đang gửi...'}
+                    {text('Submitting...', 'Đang gửi...')}
                   </>
                 ) : (
                   t('report.submit')

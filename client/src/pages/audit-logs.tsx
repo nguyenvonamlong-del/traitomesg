@@ -86,7 +86,7 @@ const mockAuditLogs: AuditLog[] = [
 ];
 
 export default function AuditLogsPage() {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { hasPermission } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('ALL');
@@ -96,7 +96,7 @@ export default function AuditLogsPage() {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">
-          {language === 'en' ? 'You do not have permission to access this page.' : 'Bạn không có quyền truy cập trang này.'}
+          {text('You do not have permission to access this page.', 'Bạn không có quyền truy cập trang này.')}
         </p>
       </div>
     );
@@ -151,10 +151,10 @@ export default function AuditLogsPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-audit-logs-title">
           <ClipboardList className="h-6 w-6" />
-          {language === 'en' ? 'Audit Logs' : 'Nhật ký kiểm tra'}
+          {text('Audit Logs', 'Nhật ký kiểm tra')}
         </h1>
         <p className="text-muted-foreground">
-          {language === 'en' ? 'View all system activity and changes' : 'Xem tất cả hoạt động và thay đổi hệ thống'}
+          {text('View all system activity and changes', 'Xem tất cả hoạt động và thay đổi hệ thống')}
         </p>
       </div>
 
@@ -165,7 +165,7 @@ export default function AuditLogsPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder={language === 'en' ? 'Search by user, entity...' : 'Tìm theo người dùng, thực thể...'}
+                placeholder={text('Search by user, entity...', 'Tìm theo người dùng, thực thể...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -178,7 +178,7 @@ export default function AuditLogsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">{language === 'en' ? 'All Actions' : 'Tất cả'}</SelectItem>
+                <SelectItem value="ALL">{text('All Actions', 'Tất cả')}</SelectItem>
                 <SelectItem value="CREATE">CREATE</SelectItem>
                 <SelectItem value="UPDATE">UPDATE</SelectItem>
                 <SelectItem value="DELETE">DELETE</SelectItem>
@@ -186,7 +186,7 @@ export default function AuditLogsPage() {
             </Select>
             <Button variant="outline" onClick={handleExport} data-testid="button-export-csv">
               <Download className="h-4 w-4 mr-2" />
-              {language === 'en' ? 'Export CSV' : 'Xuất CSV'}
+              {text('Export CSV', 'Xuất CSV')}
             </Button>
           </div>
         </CardContent>
@@ -196,11 +196,11 @@ export default function AuditLogsPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            {language === 'en' ? 'Activity Log' : 'Nhật ký hoạt động'}
+            {text('Activity Log', 'Nhật ký hoạt động')}
             <Badge variant="secondary" className="ml-2">{filteredLogs.length}</Badge>
           </CardTitle>
           <CardDescription>
-            {language === 'en' ? 'Immutable record of all system changes' : 'Bản ghi bất biến của tất cả thay đổi hệ thống'}
+            {text('Immutable record of all system changes', 'Bản ghi bất biến của tất cả thay đổi hệ thống')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -209,19 +209,19 @@ export default function AuditLogsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{language === 'en' ? 'Timestamp' : 'Thời gian'}</TableHead>
-                    <TableHead>{language === 'en' ? 'User' : 'Người dùng'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Action' : 'Hành động'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Entity Type' : 'Loại thực thể'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Entity ID' : 'ID thực thể'}</TableHead>
-                    <TableHead>{language === 'en' ? 'Changes' : 'Thay đổi'}</TableHead>
+                    <TableHead>{text('Timestamp', 'Thời gian')}</TableHead>
+                    <TableHead>{text('User', 'Người dùng')}</TableHead>
+                    <TableHead>{text('Action', 'Hành động')}</TableHead>
+                    <TableHead>{text('Entity Type', 'Loại thực thể')}</TableHead>
+                    <TableHead>{text('Entity ID', 'ID thực thể')}</TableHead>
+                    <TableHead>{text('Changes', 'Thay đổi')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredLogs.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        {language === 'en' ? 'No logs found' : 'Không tìm thấy nhật ký'}
+                        {text('No logs found', 'Không tìm thấy nhật ký')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -259,7 +259,7 @@ export default function AuditLogsPage() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {language === 'en' ? 'Change Details' : 'Chi tiết thay đổi'}
+              {text('Change Details', 'Chi tiết thay đổi')}
             </DialogTitle>
             <DialogDescription>
               {selectedLog && (
@@ -273,25 +273,25 @@ export default function AuditLogsPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <p className="text-muted-foreground">{language === 'en' ? 'Timestamp' : 'Thời gian'}</p>
+                  <p className="text-muted-foreground">{text('Timestamp', 'Thời gian')}</p>
                   <p className="font-medium">{new Date(selectedLog.timestamp).toLocaleString()}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">{language === 'en' ? 'User' : 'Người dùng'}</p>
+                  <p className="text-muted-foreground">{text('User', 'Người dùng')}</p>
                   <p className="font-medium">{selectedLog.username}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">{language === 'en' ? 'Entity Type' : 'Loại'}</p>
+                  <p className="text-muted-foreground">{text('Entity Type', 'Loại')}</p>
                   <p className="font-medium">{selectedLog.entityType}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">{language === 'en' ? 'Entity ID' : 'ID'}</p>
+                  <p className="text-muted-foreground">{text('Entity ID', 'ID')}</p>
                   <p className="font-medium">{selectedLog.entityId}</p>
                 </div>
               </div>
 
               <div>
-                <p className="text-muted-foreground mb-2">{language === 'en' ? 'Changes (JSON Diff)' : 'Thay đổi (JSON Diff)'}</p>
+                <p className="text-muted-foreground mb-2">{text('Changes (JSON Diff)', 'Thay đổi (JSON Diff)')}</p>
                 <div className="bg-muted rounded-lg p-4 overflow-auto max-h-64">
                   <pre className="text-xs font-mono">
                     {JSON.stringify(selectedLog.changes, null, 2)}
@@ -300,7 +300,7 @@ export default function AuditLogsPage() {
               </div>
 
               <div>
-                <p className="text-muted-foreground mb-2">{language === 'en' ? 'Field Changes' : 'Thay đổi trường'}</p>
+                <p className="text-muted-foreground mb-2">{text('Field Changes', 'Thay đổi trường')}</p>
                 <div className="space-y-2">
                   {Object.entries(selectedLog.changes).map(([field, change]) => (
                     <div key={field} className="flex items-center gap-4 p-3 border rounded-lg bg-card">

@@ -31,7 +31,7 @@ interface BulkReportRow {
 }
 
 export default function BulkReportPage() {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { ponds } = useAppData();
   const { canAccessPond, hasPermission } = useAuth();
   const { toast } = useToast();
@@ -78,10 +78,8 @@ export default function BulkReportPage() {
     setIsSuccess(true);
 
     toast({
-      title: language === 'en' ? 'Bulk Report Submitted' : 'Báo cáo hàng loạt đã gửi',
-      description: language === 'en'
-        ? `${reportData.length} pond reports have been saved.`
-        : `${reportData.length} báo cáo ao đã được lưu.`,
+      title: text('Bulk Report Submitted', 'Báo cáo hàng loạt đã gửi'),
+      description: text(`${reportData.length} pond reports have been saved.`, `${reportData.length} báo cáo ao đã được lưu.`),
     });
 
     setTimeout(() => {
@@ -93,7 +91,7 @@ export default function BulkReportPage() {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">
-          {language === 'en' ? 'You do not have permission to access this page.' : 'Bạn không có quyền truy cập trang này.'}
+          {text('You do not have permission to access this page.', 'Bạn không có quyền truy cập trang này.')}
         </p>
       </div>
     );
@@ -105,19 +103,19 @@ export default function BulkReportPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-bulk-report-title">
           <FileStack className="h-6 w-6" />
-          {language === 'en' ? 'Bulk Report' : 'Báo cáo hàng loạt'}
+          {text('Bulk Report', 'Báo cáo hàng loạt')}
         </h1>
         <p className="text-muted-foreground">
-          {language === 'en' ? 'Submit daily reports for multiple ponds at once' : 'Gửi báo cáo hàng ngày cho nhiều ao cùng lúc'}
+          {text('Submit daily reports for multiple ponds at once', 'Gửi báo cáo hàng ngày cho nhiều ao cùng lúc')}
         </p>
       </div>
 
       {/* Date Selection */}
       <Card>
         <CardHeader>
-          <CardTitle>{language === 'en' ? 'Report Date' : 'Ngày báo cáo'}</CardTitle>
+          <CardTitle>{text('Report Date', 'Ngày báo cáo')}</CardTitle>
           <CardDescription>
-            {language === 'en' ? 'Select the date for all reports' : 'Chọn ngày cho tất cả báo cáo'}
+            {text('Select the date for all reports', 'Chọn ngày cho tất cả báo cáo')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -135,15 +133,15 @@ export default function BulkReportPage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <div>
-            <CardTitle>{language === 'en' ? 'Pond Data' : 'Dữ liệu ao'}</CardTitle>
+            <CardTitle>{text('Pond Data', 'Dữ liệu ao')}</CardTitle>
             <CardDescription>
-              {language === 'en' ? `Enter data for ${accessiblePonds.length} ponds` : `Nhập dữ liệu cho ${accessiblePonds.length} ao`}
+              {text(`Enter data for ${accessiblePonds.length} ponds`, `Nhập dữ liệu cho ${accessiblePonds.length} ao`)}
             </CardDescription>
           </div>
           {isSuccess && (
             <div className="flex items-center gap-2 text-green-600">
               <Check className="h-5 w-5" />
-              <span>{language === 'en' ? 'Saved!' : 'Đã lưu!'}</span>
+              <span>{text('Saved!', 'Đã lưu!')}</span>
             </div>
           )}
         </CardHeader>
@@ -280,12 +278,12 @@ export default function BulkReportPage() {
           {isLoading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {language === 'en' ? 'Submitting...' : 'Đang gửi...'}
+              {text('Submitting...', 'Đang gửi...')}
             </>
           ) : (
             <>
               <FileStack className="mr-2 h-4 w-4" />
-              {language === 'en' ? 'Submit All Reports' : 'Gửi tất cả báo cáo'}
+              {text('Submit All Reports', 'Gửi tất cả báo cáo')}
             </>
           )}
         </Button>

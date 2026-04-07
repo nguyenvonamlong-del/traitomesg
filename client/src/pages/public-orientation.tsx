@@ -190,18 +190,18 @@ export default function PublicOrientationPage() {
           <div className="flex items-center gap-3">
             <Waves className="h-8 w-8 text-primary" />
             <h1 className="text-xl font-bold">
-              {language === 'en' ? 'Shrimp Farm Operations' : 'Quản Lý Trang Trại Tôm'}
+              {text('Shrimp Farm Operations', 'Quản Lý Trang Trại Tôm')}
             </h1>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={toggleLanguage} data-testid="button-toggle-language">
               <Globe className="h-4 w-4 mr-2" />
-              {language === 'en' ? 'VI' : 'EN'}
+              {text('VI', 'EN')}
             </Button>
             <Link href="/auth/login">
               <Button size="sm" data-testid="button-login">
                 <ExternalLink className="h-4 w-4 mr-2" />
-                {language === 'en' ? 'Login' : 'Đăng Nhập'}
+                {text('Login', 'Đăng Nhập')}
               </Button>
             </Link>
           </div>
@@ -211,12 +211,10 @@ export default function PublicOrientationPage() {
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold mb-2" data-testid="text-public-orientation-title">
-            {language === 'en' ? 'Welcome to Shrimp Farm Operations' : 'Chào Mừng Đến Quản Lý Trang Trại Tôm'}
+            {text('Welcome to Shrimp Farm Operations', 'Chào Mừng Đến Quản Lý Trang Trại Tôm')}
           </h1>
           <p className="text-lg text-muted-foreground">
-            {language === 'en' 
-              ? 'A comprehensive management system for shrimp farming operations with 36+ ponds'
-              : 'Hệ thống quản lý toàn diện cho hoạt động nuôi tôm với hơn 36 ao'}
+            {text('A comprehensive management system for shrimp farming operations with 36+ ponds', 'Hệ thống quản lý toàn diện cho hoạt động nuôi tôm với hơn 36 ao')}
           </p>
         </div>
 
@@ -224,34 +222,34 @@ export default function PublicOrientationPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Zap className="h-5 w-5" />
-              {language === 'en' ? 'Key Features' : 'Tính Năng Chính'}
+              {text('Key Features', 'Tính Năng Chính')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
-                <span>{language === 'en' ? 'Real-time pond monitoring across 3 zones' : 'Giám sát ao thời gian thực trên 3 khu vực'}</span>
+                <span>{text('Real-time pond monitoring across 3 zones', 'Giám sát ao thời gian thực trên 3 khu vực')}</span>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
-                <span>{language === 'en' ? 'Daily reporting with health tracking' : 'Báo cáo hàng ngày với theo dõi sức khỏe'}</span>
+                <span>{text('Daily reporting with health tracking', 'Báo cáo hàng ngày với theo dõi sức khỏe')}</span>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
-                <span>{language === 'en' ? 'Bilingual support (English/Vietnamese)' : 'Hỗ trợ song ngữ (Tiếng Anh/Tiếng Việt)'}</span>
+                <span>{text('Bilingual support (English/Vietnamese)', 'Hỗ trợ song ngữ (Tiếng Anh/Tiếng Việt)')}</span>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
-                <span>{language === 'en' ? 'AI-powered farm assistant chatbot' : 'Trợ lý trang trại chatbot AI'}</span>
+                <span>{text('AI-powered farm assistant chatbot', 'Trợ lý trang trại chatbot AI')}</span>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
-                <span>{language === 'en' ? 'Harvest tracking with QR code sharing' : 'Theo dõi thu hoạch với chia sẻ mã QR'}</span>
+                <span>{text('Harvest tracking with QR code sharing', 'Theo dõi thu hoạch với chia sẻ mã QR')}</span>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
-                <span>{language === 'en' ? 'Role-based access control' : 'Kiểm soát truy cập theo vai trò'}</span>
+                <span>{text('Role-based access control', 'Kiểm soát truy cập theo vai trò')}</span>
               </div>
             </div>
           </CardContent>
@@ -261,7 +259,7 @@ export default function PublicOrientationPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5" />
-              {language === 'en' ? 'User Roles' : 'Vai Trò Người Dùng'}
+              {text('User Roles', 'Vai Trò Người Dùng')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -280,12 +278,10 @@ export default function PublicOrientationPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="h-5 w-5" />
-              {language === 'en' ? 'Feature Guide' : 'Hướng Dẫn Tính Năng'}
+              {text('Feature Guide', 'Hướng Dẫn Tính Năng')}
             </CardTitle>
             <CardDescription>
-              {language === 'en' 
-                ? 'Click on each section to learn more about the features.'
-                : 'Nhấp vào từng phần để tìm hiểu thêm về các tính năng.'}
+              {text('Click on each section to learn more about the features.', 'Nhấp vào từng phần để tìm hiểu thêm về các tính năng.')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -329,7 +325,7 @@ export default function PublicOrientationPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Globe className="h-5 w-5" />
-              {language === 'en' ? 'Quick Tips' : 'Mẹo Nhanh'}
+              {text('Quick Tips', 'Mẹo Nhanh')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -337,33 +333,25 @@ export default function PublicOrientationPage() {
               <li className="flex items-start gap-2">
                 <Globe className="h-5 w-5 mt-0.5 text-primary" />
                 <span>
-                  {language === 'en' 
-                    ? 'Switch between English and Vietnamese using the language toggle.'
-                    : 'Chuyển đổi giữa tiếng Anh và tiếng Việt bằng nút ngôn ngữ.'}
+                  {text('Switch between English and Vietnamese using the language toggle.', 'Chuyển đổi giữa tiếng Anh và tiếng Việt bằng nút ngôn ngữ.')}
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <Moon className="h-5 w-5 mt-0.5 text-primary" />
                 <span>
-                  {language === 'en' 
-                    ? 'Toggle dark/light mode using the theme button in the header.'
-                    : 'Chuyển đổi chế độ tối/sáng bằng nút chủ đề trên tiêu đề.'}
+                  {text('Toggle dark/light mode using the theme button in the header.', 'Chuyển đổi chế độ tối/sáng bằng nút chủ đề trên tiêu đề.')}
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <MessageCircle className="h-5 w-5 mt-0.5 text-primary" />
                 <span>
-                  {language === 'en' 
-                    ? 'Click the chat bubble in the bottom-right to open the Farm Assistant.'
-                    : 'Nhấp vào bong bóng chat ở góc dưới bên phải để mở Trợ Lý Trang Trại.'}
+                  {text('Click the chat bubble in the bottom-right to open the Farm Assistant.', 'Nhấp vào bong bóng chat ở góc dưới bên phải để mở Trợ Lý Trang Trại.')}
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <History className="h-5 w-5 mt-0.5 text-primary" />
                 <span>
-                  {language === 'en' 
-                    ? 'Harvest records include QR codes for easy public sharing with buyers.'
-                    : 'Bản ghi thu hoạch bao gồm mã QR để chia sẻ công khai dễ dàng với người mua.'}
+                  {text('Harvest records include QR codes for easy public sharing with buyers.', 'Bản ghi thu hoạch bao gồm mã QR để chia sẻ công khai dễ dàng với người mua.')}
                 </span>
               </li>
             </ul>
@@ -373,16 +361,14 @@ export default function PublicOrientationPage() {
         <div className="text-center py-6">
           <Link href="/auth/login">
             <Button size="lg" data-testid="button-get-started">
-              {language === 'en' ? 'Get Started - Login' : 'Bắt Đầu - Đăng Nhập'}
+              {text('Get Started - Login', 'Bắt Đầu - Đăng Nhập')}
               <ExternalLink className="h-4 w-4 ml-2" />
             </Button>
           </Link>
         </div>
 
         <div className="text-center text-sm text-muted-foreground pb-6">
-          {language === 'en' 
-            ? 'Need help? Contact your administrator for access.'
-            : 'Cần trợ giúp? Liên hệ quản trị viên để được cấp quyền truy cập.'}
+          {text('Need help? Contact your administrator for access.', 'Cần trợ giúp? Liên hệ quản trị viên để được cấp quyền truy cập.')}
         </div>
       </main>
     </div>

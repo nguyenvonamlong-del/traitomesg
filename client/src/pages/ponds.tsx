@@ -64,7 +64,7 @@ const editPondSchema = z.object({
 });
 
 export default function PondsPage() {
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { ponds, shrimpTypes } = useAppData();
   const { canAccessPond, hasPermission, user } = useAuth();
   const { toast } = useToast();
@@ -84,6 +84,7 @@ export default function PondsPage() {
   const [harvestMethod, setHarvestMethod] = useState('');
   const [harvestAmount, setHarvestAmount] = useState('');
   const [harvestMortality, setHarvestMortality] = useState('');
+  const [harvestShrimpSize, setHarvestShrimpSize] = useState('');
   const [harvestNotes, setHarvestNotes] = useState('');
   const [harvestSuccessModalOpen, setHarvestSuccessModalOpen] = useState(false);
   const [createdHarvestPublicId, setCreatedHarvestPublicId] = useState<string | null>(null);
@@ -153,7 +154,7 @@ export default function PondsPage() {
 
   const getStatusLabel = (status: PondStatus, isActive?: boolean) => {
     if (isActive === false) {
-      return language === 'en' ? 'Inactive' : 'Không hoạt động';
+      return text('Inactive', 'Không hoạt động');
     }
     switch (status) {
       case 'GOOD':
@@ -171,15 +172,15 @@ export default function PondsPage() {
       await apiRequest('POST', '/api/ponds', data);
       await queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
       toast({
-        title: language === 'en' ? 'Pond Created' : 'Ao đã được tạo',
-        description: language === 'en' ? `Pond ${data.pondId} has been created.` : `Ao ${data.pondId} đã được tạo.`,
+        title: text('Pond Created', 'Ao đã được tạo'),
+        description: text(`Pond ${data.pondId} has been created.`, `Ao ${data.pondId} đã được tạo.`),
       });
       setIsCreateModalOpen(false);
       createForm.reset();
     } catch (error: any) {
       toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
-        description: error.message || (language === 'en' ? 'Failed to create pond' : 'Không thể tạo ao'),
+        title: text('Error', 'Lỗi'),
+        description: error.message || (text('Failed to create pond', 'Không thể tạo ao')),
         variant: 'destructive',
       });
     } finally {
@@ -194,15 +195,15 @@ export default function PondsPage() {
       await apiRequest('PATCH', `/api/ponds/${selectedPond.pondId}`, data);
       await queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
       toast({
-        title: language === 'en' ? 'Pond Updated' : 'Ao đã được cập nhật',
-        description: language === 'en' ? `Pond ${data.pondId} has been updated.` : `Ao ${data.pondId} đã được cập nhật.`,
+        title: text('Pond Updated', 'Ao đã được cập nhật'),
+        description: text(`Pond ${data.pondId} has been updated.`, `Ao ${data.pondId} đã được cập nhật.`),
       });
       setIsEditModalOpen(false);
       setSelectedPond(null);
     } catch (error: any) {
       toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
-        description: error.message || (language === 'en' ? 'Failed to update pond' : 'Không thể cập nhật ao'),
+        title: text('Error', 'Lỗi'),
+        description: error.message || (text('Failed to update pond', 'Không thể cập nhật ao')),
         variant: 'destructive',
       });
     } finally {
@@ -217,15 +218,15 @@ export default function PondsPage() {
       await queryClient.invalidateQueries({ queryKey: ['/api/ponds'] });
       toast({
         title: pond.isActive 
-          ? (language === 'en' ? 'Pond Deactivated' : 'Ao đã ngừng hoạt động')
-          : (language === 'en' ? 'Pond Activated' : 'Ao đã kích hoạt'),
+          ? (text('Pond Deactivated', 'Ao đã ngừng hoạt động'))
+          : (text('Pond Activated', 'Ao đã kích hoạt')),
         description: pond.isActive
-          ? (language === 'en' ? `Pond ${pond.pondId} is now inactive.` : `Ao ${pond.pondId} hiện không hoạt động.`)
-          : (language === 'en' ? `Pond ${pond.pondId} is now active.` : `Ao ${pond.pondId} hiện đang hoạt động.`),
+          ? (text(`Pond ${pond.pondId} is now inactive.`, `Ao ${pond.pondId} hiện không hoạt động.`))
+          : (text(`Pond ${pond.pondId} is now active.`, `Ao ${pond.pondId} hiện đang hoạt động.`)),
       });
     } catch (error: any) {
       toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
+        title: text('Error', 'Lỗi'),
         description: error.message,
         variant: 'destructive',
       });
@@ -279,14 +280,14 @@ export default function PondsPage() {
         setHarvestSuccessModalOpen(true);
       } else {
         toast({
-          title: language === 'en' ? 'Harvest Recorded' : 'Đã ghi nhận thu hoạch',
-          description: language === 'en' ? 'Harvest data has been saved successfully.' : 'Dữ liệu thu hoạch đã được lưu thành công.',
+          title: text('Harvest Recorded', 'Đã ghi nhận thu hoạch'),
+          description: text('Harvest data has been saved successfully.', 'Dữ liệu thu hoạch đã được lưu thành công.'),
         });
       }
     },
     onError: (error: Error) => {
       toast({
-        title: language === 'en' ? 'Error' : 'Lỗi',
+        title: text('Error', 'Lỗi'),
         description: error.message,
         variant: 'destructive',
       });
@@ -304,8 +305,8 @@ export default function PondsPage() {
   const handleHarvestSubmit = () => {
     if (!harvestPond || !harvestAmount) {
       toast({
-        title: language === 'en' ? 'Missing Fields' : 'Thiếu thông tin',
-        description: language === 'en' ? 'Please fill in all required fields.' : 'Vui lòng điền đầy đủ thông tin.',
+        title: text('Missing Fields', 'Thiếu thông tin'),
+        description: text('Please fill in all required fields.', 'Vui lòng điền đầy đủ thông tin.'),
         variant: 'destructive',
       });
       return;
@@ -317,6 +318,7 @@ export default function PondsPage() {
       methodType: harvestMethod || 'NET',
       amountKg: parseFloat(harvestAmount),
       mortalityKg: parseFloat(harvestMortality) || 0,
+      shrimpSizeG: harvestShrimpSize ? parseFloat(harvestShrimpSize) : undefined,
       notes: harvestNotes,
       dateRangeType: 'SINCE_LAST_HARVEST',
     });
@@ -347,7 +349,7 @@ export default function PondsPage() {
             {t('ponds.title')} ({filteredPonds.length})
           </h1>
           <p className="text-muted-foreground">
-            {language === 'en' ? 'Manage and monitor all ponds' : 'Quản lý và giám sát tất cả ao'}
+            {text('Manage and monitor all ponds', 'Quản lý và giám sát tất cả ao')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -358,7 +360,7 @@ export default function PondsPage() {
               data-testid="button-create-pond"
             >
               <Plus className="h-4 w-4 mr-2" />
-              {language === 'en' ? 'Create Pond' : 'Tạo ao'}
+              {text('Create Pond', 'Tạo ao')}
             </Button>
           )}
           {hasPermission('bulk_operations') && (
@@ -381,7 +383,7 @@ export default function PondsPage() {
             data-testid="button-harvest-header"
           >
             <FishNetIcon className="h-4 w-4 mr-2" />
-            {language === 'en' ? 'Harvest' : 'Thu hoạch'}
+            {text('Harvest', 'Thu hoạch')}
           </Button>
         </div>
       </div>
@@ -410,7 +412,7 @@ export default function PondsPage() {
             <SelectItem value="GOOD">{t('status.good')}</SelectItem>
             <SelectItem value="WARNING">{t('status.warning')}</SelectItem>
             <SelectItem value="BAD">{t('status.bad')}</SelectItem>
-            <SelectItem value="INACTIVE">{language === 'en' ? 'Inactive' : 'Không hoạt động'}</SelectItem>
+            <SelectItem value="INACTIVE">{text('Inactive', 'Không hoạt động')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -450,7 +452,7 @@ export default function PondsPage() {
 
                     <div className="space-y-2 mb-4">
                       <p className="text-sm">
-                        <span className="text-muted-foreground">{language === 'en' ? 'Shrimp:' : 'Loại tôm:'}</span>{' '}
+                        <span className="text-muted-foreground">{text('Shrimp:', 'Loại tôm:')}</span>{' '}
                         <span className="font-medium">{pond.shrimpType}</span>
                       </p>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -492,7 +494,7 @@ export default function PondsPage() {
                           size="icon"
                           onClick={(e) => openHarvestModal(pond, e)}
                           data-testid={`button-harvest-${pond.pondId}`}
-                          title={language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}
+                          title={text('Record Harvest', 'Ghi nhận thu hoạch')}
                         >
                           <FishNetIcon className="h-4 w-4 text-orange-500" />
                         </Button>
@@ -550,9 +552,9 @@ export default function PondsPage() {
       <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{language === 'en' ? 'Create New Pond' : 'Tạo ao mới'}</DialogTitle>
+            <DialogTitle>{text('Create New Pond', 'Tạo ao mới')}</DialogTitle>
             <DialogDescription>
-              {language === 'en' ? 'Add a new pond to the farm.' : 'Thêm ao mới vào trang trại.'}
+              {text('Add a new pond to the farm.', 'Thêm ao mới vào trang trại.')}
             </DialogDescription>
           </DialogHeader>
           <Form {...createForm}>
@@ -562,7 +564,7 @@ export default function PondsPage() {
                 name="pondId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Pond ID' : 'Mã ao'}</FormLabel>
+                    <FormLabel>{text('Pond ID', 'Mã ao')}</FormLabel>
                     <FormControl>
                       <Input placeholder="e.g., D1" {...field} data-testid="input-create-pond-id" />
                     </FormControl>
@@ -575,7 +577,7 @@ export default function PondsPage() {
                 name="groupZone"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Zone' : 'Vùng'}</FormLabel>
+                    <FormLabel>{text('Zone', 'Vùng')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-create-zone">
@@ -598,7 +600,7 @@ export default function PondsPage() {
                 name="currentShrimpTypeKey"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Shrimp Type' : 'Loại tôm'}</FormLabel>
+                    <FormLabel>{text('Shrimp Type', 'Loại tôm')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-create-shrimp">
@@ -608,7 +610,7 @@ export default function PondsPage() {
                       <SelectContent>
                         {shrimpTypes.map((type) => (
                           <SelectItem key={type.key} value={type.key}>
-                            {language === 'en' ? type.nameEn : type.nameVi}
+                            {language === 'vi' ? type.nameVi : type.nameEn}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -623,7 +625,7 @@ export default function PondsPage() {
                   name="sizeM2"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Size (m²)' : 'Diện tích (m²)'}</FormLabel>
+                      <FormLabel>{text('Size (m²)', 'Diện tích (m²)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -642,7 +644,7 @@ export default function PondsPage() {
                   name="depthM"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Depth (m)' : 'Độ sâu (m)'}</FormLabel>
+                      <FormLabel>{text('Depth (m)', 'Độ sâu (m)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -663,7 +665,7 @@ export default function PondsPage() {
                   {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={isLoading} className="gradient-bg border-0">
-                  {language === 'en' ? 'Create Pond' : 'Tạo ao'}
+                  {text('Create Pond', 'Tạo ao')}
                 </Button>
               </div>
             </form>
@@ -675,9 +677,9 @@ export default function PondsPage() {
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{language === 'en' ? 'Edit Pond' : 'Sửa ao'}</DialogTitle>
+            <DialogTitle>{text('Edit Pond', 'Sửa ao')}</DialogTitle>
             <DialogDescription>
-              {language === 'en' ? 'Update pond information.' : 'Cập nhật thông tin ao.'}
+              {text('Update pond information.', 'Cập nhật thông tin ao.')}
             </DialogDescription>
           </DialogHeader>
           <Form {...editForm}>
@@ -687,7 +689,7 @@ export default function PondsPage() {
                 name="pondId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Pond ID' : 'Mã ao'}</FormLabel>
+                    <FormLabel>{text('Pond ID', 'Mã ao')}</FormLabel>
                     <FormControl>
                       <Input {...field} data-testid="input-edit-pond-id" />
                     </FormControl>
@@ -700,7 +702,7 @@ export default function PondsPage() {
                 name="currentShrimpTypeKey"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Shrimp Type' : 'Loại tôm'}</FormLabel>
+                    <FormLabel>{text('Shrimp Type', 'Loại tôm')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-edit-shrimp">
@@ -710,7 +712,7 @@ export default function PondsPage() {
                       <SelectContent>
                         {shrimpTypes.map((type) => (
                           <SelectItem key={type.key} value={type.key}>
-                            {language === 'en' ? type.nameEn : type.nameVi}
+                            {language === 'vi' ? type.nameVi : type.nameEn}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -724,7 +726,7 @@ export default function PondsPage() {
                 name="status"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Status' : 'Trạng thái'}</FormLabel>
+                    <FormLabel>{text('Status', 'Trạng thái')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-edit-status">
@@ -746,18 +748,18 @@ export default function PondsPage() {
                 name="assignedTo"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{language === 'en' ? 'Assigned To' : 'Phân công cho'}</FormLabel>
+                    <FormLabel>{text('Assigned To', 'Phân công cho')}</FormLabel>
                     <Select 
                       onValueChange={(val) => field.onChange(val === '__unassigned__' ? '' : val)} 
                       value={field.value || '__unassigned__'}
                     >
                       <FormControl>
                         <SelectTrigger data-testid="select-edit-assigned-to">
-                          <SelectValue placeholder={language === 'en' ? 'Select user' : 'Chọn người dùng'} />
+                          <SelectValue placeholder={text('Select user', 'Chọn người dùng')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="__unassigned__">{language === 'en' ? 'Unassigned' : 'Chưa phân công'}</SelectItem>
+                        <SelectItem value="__unassigned__">{text('Unassigned', 'Chưa phân công')}</SelectItem>
                         {users.map((u) => (
                           <SelectItem key={u.username} value={u.username}>
                             {u.displayName} ({u.username})
@@ -775,7 +777,7 @@ export default function PondsPage() {
                   name="sizeM2"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Size (m²)' : 'Diện tích (m²)'}</FormLabel>
+                      <FormLabel>{text('Size (m²)', 'Diện tích (m²)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -794,7 +796,7 @@ export default function PondsPage() {
                   name="depthM"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{language === 'en' ? 'Depth (m)' : 'Độ sâu (m)'}</FormLabel>
+                      <FormLabel>{text('Depth (m)', 'Độ sâu (m)')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -827,22 +829,18 @@ export default function PondsPage() {
       <Dialog open={harvestModalOpen} onOpenChange={setHarvestModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{language === 'en' ? 'Record Harvest' : 'Ghi nhận thu hoạch'}</DialogTitle>
+            <DialogTitle>{text('Record Harvest', 'Ghi nhận thu hoạch')}</DialogTitle>
             <DialogDescription>
               {harvestPond 
-                ? (language === 'en' 
-                    ? `Record harvest data for pond ${harvestPond.pondId}` 
-                    : `Ghi nhận dữ liệu thu hoạch cho ao ${harvestPond.pondId}`)
-                : (language === 'en' 
-                    ? 'Select a pond and record harvest data' 
-                    : 'Chọn ao và ghi nhận dữ liệu thu hoạch')}
+                ? (text(`Record harvest data for pond ${harvestPond.pondId}`, `Ghi nhận dữ liệu thu hoạch cho ao ${harvestPond.pondId}`))
+                : (text('Select a pond and record harvest data', 'Chọn ao và ghi nhận dữ liệu thu hoạch'))}
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
             {harvestFromHeader && (
               <div className="space-y-2">
-                <Label>{language === 'en' ? 'Select Pond' : 'Chọn ao'} *</Label>
+                <Label>{text('Select Pond', 'Chọn ao')} *</Label>
                 <Select 
                   value={harvestPond?.pondId || ''} 
                   onValueChange={(v) => {
@@ -851,7 +849,7 @@ export default function PondsPage() {
                   }}
                 >
                   <SelectTrigger data-testid="select-harvest-pond">
-                    <SelectValue placeholder={language === 'en' ? 'Select pond...' : 'Chọn ao...'} />
+                    <SelectValue placeholder={text('Select pond...', 'Chọn ao...')} />
                   </SelectTrigger>
                   <SelectContent>
                     {ponds.filter(p => p.isActive !== false).map((pond) => (
@@ -865,44 +863,44 @@ export default function PondsPage() {
             )}
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Harvest Type' : 'Loại thu hoạch'}</Label>
+              <Label>{text('Harvest Type', 'Loại thu hoạch')}</Label>
               <Select value={harvestType} onValueChange={(v: 'PARTIAL' | 'COMPLETE') => setHarvestType(v)}>
                 <SelectTrigger data-testid="select-pond-harvest-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="PARTIAL" data-testid="option-pond-partial">
-                    {language === 'en' ? 'Partial Harvest' : 'Thu hoạch một phần'}
+                    {text('Partial Harvest', 'Thu hoạch một phần')}
                   </SelectItem>
                   <SelectItem value="COMPLETE" data-testid="option-pond-complete">
-                    {language === 'en' ? 'Complete Harvest' : 'Thu hoạch toàn bộ'}
+                    {text('Complete Harvest', 'Thu hoạch toàn bộ')}
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Method Type' : 'Phương pháp'}</Label>
+              <Label>{text('Method Type', 'Phương pháp')}</Label>
               <Select value={harvestMethod} onValueChange={setHarvestMethod}>
                 <SelectTrigger data-testid="select-pond-harvest-method">
-                  <SelectValue placeholder={language === 'en' ? 'Select method...' : 'Chọn phương pháp...'} />
+                  <SelectValue placeholder={text('Select method...', 'Chọn phương pháp...')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="NET" data-testid="option-pond-net">
-                    {language === 'en' ? 'Net' : 'Lưới'}
+                    {text('Net', 'Lưới')}
                   </SelectItem>
                   <SelectItem value="DRAIN" data-testid="option-pond-drain">
-                    {language === 'en' ? 'Drain' : 'Xả nước'}
+                    {text('Drain', 'Xả nước')}
                   </SelectItem>
                   <SelectItem value="PUMP" data-testid="option-pond-pump">
-                    {language === 'en' ? 'Pump' : 'Bơm'}
+                    {text('Pump', 'Bơm')}
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Amount (kg)' : 'Khối lượng (kg)'} *</Label>
+              <Label>{text('Amount (kg)', 'Khối lượng (kg)')} *</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -915,7 +913,7 @@ export default function PondsPage() {
             </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Mortality (kg)' : 'Hao hụt (kg)'}</Label>
+              <Label>{text('Mortality (kg)', 'Hao hụt (kg)')}</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -926,13 +924,26 @@ export default function PondsPage() {
                 data-testid="input-pond-harvest-mortality"
               />
             </div>
+
+            <div className="space-y-2">
+              <Label>{text('Shrimp Size (g)', 'Kích cỡ tôm (g)')}</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={harvestShrimpSize}
+                onChange={(e) => setHarvestShrimpSize(e.target.value)}
+                placeholder={text('e.g. 4.0', 'VD: 4.0')}
+                data-testid="input-pond-harvest-shrimp-size"
+              />
+            </div>
             
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Notes' : 'Ghi chú'}</Label>
+              <Label>{text('Notes', 'Ghi chú')}</Label>
               <Textarea
                 value={harvestNotes}
                 onChange={(e) => setHarvestNotes(e.target.value)}
-                placeholder={language === 'en' ? 'Additional notes...' : 'Ghi chú thêm...'}
+                placeholder={text('Additional notes...', 'Ghi chú thêm...')}
                 rows={3}
                 data-testid="textarea-pond-harvest-notes"
               />
@@ -945,7 +956,7 @@ export default function PondsPage() {
               onClick={() => setHarvestModalOpen(false)}
               data-testid="button-cancel-pond-harvest"
             >
-              {language === 'en' ? 'Cancel' : 'Hủy'}
+              {text('Cancel', 'Hủy')}
             </Button>
             <Button 
               onClick={handleHarvestSubmit}
@@ -953,7 +964,7 @@ export default function PondsPage() {
               data-testid="button-submit-pond-harvest"
             >
               {harvestMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {language === 'en' ? 'Save Harvest' : 'Lưu thu hoạch'}
+              {text('Save Harvest', 'Lưu thu hoạch')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -967,12 +978,10 @@ export default function PondsPage() {
               <CheckCircle2 className="h-12 w-12 text-green-500" />
             </div>
             <DialogTitle className="text-center">
-              {language === 'en' ? 'Harvest Recorded Successfully!' : 'Đã ghi nhận thu hoạch thành công!'}
+              {text('Harvest Recorded Successfully!', 'Đã ghi nhận thu hoạch thành công!')}
             </DialogTitle>
             <DialogDescription className="text-center">
-              {language === 'en' 
-                ? 'Scan the QR code or share the link to view the harvest summary.' 
-                : 'Quét mã QR hoặc chia sẻ liên kết để xem tóm tắt thu hoạch.'}
+              {text('Scan the QR code or share the link to view the harvest summary.', 'Quét mã QR hoặc chia sẻ liên kết để xem tóm tắt thu hoạch.')}
             </DialogDescription>
           </DialogHeader>
           
@@ -1017,7 +1026,7 @@ export default function PondsPage() {
               className="w-full"
               data-testid="button-close-pond-harvest-success"
             >
-              {language === 'en' ? 'Close' : 'Đóng'}
+              {text('Close', 'Đóng')}
             </Button>
           </DialogFooter>
         </DialogContent>

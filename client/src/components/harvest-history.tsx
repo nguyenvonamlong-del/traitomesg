@@ -45,7 +45,7 @@ export function HarvestHistory({
   showPondColumn = true,
   defaultOpen = true
 }: HarvestHistoryProps) {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [dateFilter, setDateFilter] = useState<DateFilter>('ALL');
   const [search, setSearch] = useState('');
@@ -123,7 +123,7 @@ export function HarvestHistory({
       : '';
   };
 
-  const defaultTitle = language === 'en' ? 'Harvest History' : 'Lịch sử thu hoạch';
+  const defaultTitle = text('Harvest History', 'Lịch sử thu hoạch');
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -153,7 +153,7 @@ export function HarvestHistory({
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder={language === 'en' ? 'Search harvests...' : 'Tìm kiếm thu hoạch...'}
+                  placeholder={text('Search harvests...', 'Tìm kiếm thu hoạch...')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-10"
@@ -165,11 +165,11 @@ export function HarvestHistory({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">{language === 'en' ? 'All Time' : 'Tất cả'}</SelectItem>
-                  <SelectItem value="LAST_7_DAYS">{language === 'en' ? 'Last 7 Days' : '7 ngày qua'}</SelectItem>
-                  <SelectItem value="LAST_30_DAYS">{language === 'en' ? 'Last 30 Days' : '30 ngày qua'}</SelectItem>
-                  <SelectItem value="LAST_90_DAYS">{language === 'en' ? 'Last 90 Days' : '90 ngày qua'}</SelectItem>
-                  <SelectItem value="CUSTOM">{language === 'en' ? 'Custom Range' : 'Tùy chỉnh'}</SelectItem>
+                  <SelectItem value="ALL">{text('All Time', 'Tất cả')}</SelectItem>
+                  <SelectItem value="LAST_7_DAYS">{text('Last 7 Days', '7 ngày qua')}</SelectItem>
+                  <SelectItem value="LAST_30_DAYS">{text('Last 30 Days', '30 ngày qua')}</SelectItem>
+                  <SelectItem value="LAST_90_DAYS">{text('Last 90 Days', '90 ngày qua')}</SelectItem>
+                  <SelectItem value="CUSTOM">{text('Custom Range', 'Tùy chỉnh')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -178,7 +178,7 @@ export function HarvestHistory({
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="flex-1 space-y-1">
                   <label className="text-sm text-muted-foreground">
-                    {language === 'en' ? 'Start Date' : 'Ngày bắt đầu'}
+                    {text('Start Date', 'Ngày bắt đầu')}
                   </label>
                   <Input
                     type="date"
@@ -189,7 +189,7 @@ export function HarvestHistory({
                 </div>
                 <div className="flex-1 space-y-1">
                   <label className="text-sm text-muted-foreground">
-                    {language === 'en' ? 'End Date' : 'Ngày kết thúc'}
+                    {text('End Date', 'Ngày kết thúc')}
                   </label>
                   <Input
                     type="date"
@@ -210,7 +210,7 @@ export function HarvestHistory({
             ) : filteredHarvests.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <History className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>{language === 'en' ? 'No harvests found' : 'Không tìm thấy thu hoạch nào'}</p>
+                <p>{text('No harvests found', 'Không tìm thấy thu hoạch nào')}</p>
               </div>
             ) : (
               <div className="border rounded-lg overflow-x-auto">
@@ -218,14 +218,14 @@ export function HarvestHistory({
                   <TableHeader>
                     <TableRow>
                       {showPondColumn && (
-                        <TableHead>{language === 'en' ? 'Pond' : 'Ao'}</TableHead>
+                        <TableHead>{text('Pond', 'Ao')}</TableHead>
                       )}
-                      <TableHead>{language === 'en' ? 'Date' : 'Ngày'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Type' : 'Loại'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Method' : 'Phương pháp'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Amount' : 'Số lượng'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Total Feed' : 'Tổng thức ăn'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                      <TableHead>{text('Date', 'Ngày')}</TableHead>
+                      <TableHead>{text('Type', 'Loại')}</TableHead>
+                      <TableHead>{text('Method', 'Phương pháp')}</TableHead>
+                      <TableHead className="text-right">{text('Amount', 'Số lượng')}</TableHead>
+                      <TableHead className="text-right">{text('Total Feed', 'Tổng thức ăn')}</TableHead>
+                      <TableHead>{text('Actions', 'Thao tác')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -268,7 +268,7 @@ export function HarvestHistory({
                               data-testid={`button-view-harvest-${harvest.id}`}
                             >
                               <ExternalLink className="h-4 w-4 mr-1" />
-                              {language === 'en' ? 'View' : 'Xem'}
+                              {text('View', 'Xem')}
                             </Button>
                           )}
                         </TableCell>

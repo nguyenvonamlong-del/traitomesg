@@ -68,7 +68,7 @@ interface FormState {
 const emptyForm: FormState = { key: '', nameEn: '', nameVi: '', description: '', protein: '', category: '', symptoms: '' };
 
 export default function CatalogsPage() {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { shrimpTypes, feedTypes, treatmentTypes, supplementTypes, diagnosisTypes } = useAppData();
   const { hasPermission } = useAuth();
   const { toast } = useToast();
@@ -102,8 +102,8 @@ export default function CatalogsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/catalogs/harvest-summary-settings'] });
       toast({
-        title: language === 'en' ? 'Settings saved' : 'Đã lưu cài đặt',
-        description: language === 'en' ? 'Harvest summary settings have been updated.' : 'Cài đặt tóm tắt thu hoạch đã được cập nhật.',
+        title: text('Settings saved', 'Đã lưu cài đặt'),
+        description: text('Harvest summary settings have been updated.', 'Cài đặt tóm tắt thu hoạch đã được cập nhật.'),
       });
     },
   });
@@ -117,11 +117,11 @@ export default function CatalogsPage() {
       queryClient.invalidateQueries({ queryKey: [TAB_TO_API[variables.tab]] });
       setIsModalOpen(false);
       toast({
-        title: language === 'en' ? 'Created successfully' : 'Tạo thành công',
+        title: text('Created successfully', 'Tạo thành công'),
       });
     },
     onError: (err: Error) => {
-      toast({ title: language === 'en' ? 'Error' : 'Lỗi', description: err.message, variant: 'destructive' });
+      toast({ title: text('Error', 'Lỗi'), description: err.message, variant: 'destructive' });
     },
   });
 
@@ -134,11 +134,11 @@ export default function CatalogsPage() {
       queryClient.invalidateQueries({ queryKey: [TAB_TO_API[variables.tab]] });
       setIsModalOpen(false);
       toast({
-        title: language === 'en' ? 'Updated successfully' : 'Cập nhật thành công',
+        title: text('Updated successfully', 'Cập nhật thành công'),
       });
     },
     onError: (err: Error) => {
-      toast({ title: language === 'en' ? 'Error' : 'Lỗi', description: err.message, variant: 'destructive' });
+      toast({ title: text('Error', 'Lỗi'), description: err.message, variant: 'destructive' });
     },
   });
 
@@ -151,11 +151,11 @@ export default function CatalogsPage() {
       queryClient.invalidateQueries({ queryKey: [TAB_TO_API[variables.tab]] });
       setDeleteTarget(null);
       toast({
-        title: language === 'en' ? 'Deleted successfully' : 'Xóa thành công',
+        title: text('Deleted successfully', 'Xóa thành công'),
       });
     },
     onError: (err: Error) => {
-      toast({ title: language === 'en' ? 'Error' : 'Lỗi', description: err.message, variant: 'destructive' });
+      toast({ title: text('Error', 'Lỗi'), description: err.message, variant: 'destructive' });
     },
   });
 
@@ -167,7 +167,7 @@ export default function CatalogsPage() {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">
-          {language === 'en' ? 'You do not have permission to access this page.' : 'Bạn không có quyền truy cập trang này.'}
+          {text('You do not have permission to access this page.', 'Bạn không có quyền truy cập trang này.')}
         </p>
       </div>
     );
@@ -210,7 +210,7 @@ export default function CatalogsPage() {
 
   const handleSave = () => {
     if (!form.key.trim() || !form.nameEn.trim() || !form.nameVi.trim()) {
-      toast({ title: language === 'en' ? 'Please fill required fields' : 'Vui lòng điền các trường bắt buộc', variant: 'destructive' });
+      toast({ title: text('Please fill required fields', 'Vui lòng điền các trường bắt buộc'), variant: 'destructive' });
       return;
     }
 
@@ -259,7 +259,7 @@ export default function CatalogsPage() {
         <h3 className="font-medium">{language === 'en' ? titleEn : titleVi} ({items.length})</h3>
         <Button size="sm" onClick={handleAdd} data-testid={`button-add-${tab}`}>
           <Plus className="h-4 w-4 mr-2" />
-          {language === 'en' ? 'Add Type' : 'Thêm loại'}
+          {text('Add Type', 'Thêm loại')}
         </Button>
       </div>
       <div className="border rounded-lg">
@@ -267,13 +267,13 @@ export default function CatalogsPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Key</TableHead>
-              <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-              <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
+              <TableHead>{text('Name (EN)', 'Tên (EN)')}</TableHead>
+              <TableHead>{text('Name (VI)', 'Tên (VI)')}</TableHead>
               {extraColumns?.map((col, i) => (
                 <TableHead key={i}>{language === 'en' ? col.headerEn : col.headerVi}</TableHead>
               ))}
-              <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-              <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+              <TableHead>{text('Description', 'Mô tả')}</TableHead>
+              <TableHead className="w-24">{text('Actions', 'Thao tác')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -309,10 +309,10 @@ export default function CatalogsPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-catalogs-title">
           <BookOpen className="h-6 w-6" />
-          {language === 'en' ? 'Catalogs' : 'Danh mục'}
+          {text('Catalogs', 'Danh mục')}
         </h1>
         <p className="text-muted-foreground">
-          {language === 'en' ? 'Manage system catalogs and reference data' : 'Quản lý danh mục và dữ liệu tham chiếu'}
+          {text('Manage system catalogs and reference data', 'Quản lý danh mục và dữ liệu tham chiếu')}
         </p>
       </div>
 
@@ -322,31 +322,31 @@ export default function CatalogsPage() {
             <div className="overflow-x-auto">
               <TabsList className="flex w-max gap-1">
                 <TabsTrigger value="shrimp" data-testid="tab-shrimp">
-                  {language === 'en' ? 'Shrimp Types' : 'Loại tôm'}
+                  {text('Shrimp Types', 'Loại tôm')}
                 </TabsTrigger>
                 <TabsTrigger value="feed" data-testid="tab-feed">
-                  {language === 'en' ? 'Feed Types' : 'Thức ăn'}
+                  {text('Feed Types', 'Thức ăn')}
                 </TabsTrigger>
                 <TabsTrigger value="treatment" data-testid="tab-treatment">
-                  {language === 'en' ? 'Treatments' : 'Điều trị'}
+                  {text('Treatments', 'Điều trị')}
                 </TabsTrigger>
                 <TabsTrigger value="supplement" data-testid="tab-supplement">
-                  {language === 'en' ? 'Supplements' : 'Bổ sung'}
+                  {text('Supplements', 'Bổ sung')}
                 </TabsTrigger>
                 <TabsTrigger value="diagnosis" data-testid="tab-diagnosis">
-                  {language === 'en' ? 'Diagnoses' : 'Chẩn đoán'}
+                  {text('Diagnoses', 'Chẩn đoán')}
                 </TabsTrigger>
                 <TabsTrigger value="shrimp-status" data-testid="tab-shrimp-status">
-                  {language === 'en' ? 'Shrimp Status' : 'Trạng thái tôm'}
+                  {text('Shrimp Status', 'Trạng thái tôm')}
                 </TabsTrigger>
                 <TabsTrigger value="pcr-disease" data-testid="tab-pcr-disease">
-                  {language === 'en' ? 'PCR Diseases' : 'Bệnh PCR'}
+                  {text('PCR Diseases', 'Bệnh PCR')}
                 </TabsTrigger>
                 <TabsTrigger value="feed-additive" data-testid="tab-feed-additive">
-                  {language === 'en' ? 'Feed Additives' : 'Phụ gia thức ăn'}
+                  {text('Feed Additives', 'Phụ gia thức ăn')}
                 </TabsTrigger>
                 <TabsTrigger value="harvest-summary" data-testid="tab-harvest-summary">
-                  {language === 'en' ? 'Harvest Summary' : 'Tóm tắt thu hoạch'}
+                  {text('Harvest Summary', 'Tóm tắt thu hoạch')}
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -373,21 +373,21 @@ export default function CatalogsPage() {
 
             <TabsContent value="shrimp-status" className="mt-0">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Shrimp Statuses' : 'Trạng thái tôm'} ({shrimpStatusesData.length})</h3>
+                <h3 className="font-medium">{text('Shrimp Statuses', 'Trạng thái tôm')} ({shrimpStatusesData.length})</h3>
                 <Button size="sm" onClick={handleAdd} data-testid="button-add-shrimp-status">
                   <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Status' : 'Thêm trạng thái'}
+                  {text('Add Status', 'Thêm trạng thái')}
                 </Button>
               </div>
               <div className="border rounded-lg">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{language === 'en' ? 'Code' : 'Mã'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Active' : 'Hoạt động'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                      <TableHead>{text('Code', 'Mã')}</TableHead>
+                      <TableHead>{text('Name (EN)', 'Tên (EN)')}</TableHead>
+                      <TableHead>{text('Name (VI)', 'Tên (VI)')}</TableHead>
+                      <TableHead>{text('Active', 'Hoạt động')}</TableHead>
+                      <TableHead className="w-24">{text('Actions', 'Thao tác')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -396,7 +396,7 @@ export default function CatalogsPage() {
                         <TableCell><Badge variant="outline">{item.code}</Badge></TableCell>
                         <TableCell>{item.displayNameEn}</TableCell>
                         <TableCell>{item.displayNameVi}</TableCell>
-                        <TableCell><Badge variant={item.active ? 'default' : 'secondary'}>{item.active ? (language === 'en' ? 'Yes' : 'Có') : (language === 'en' ? 'No' : 'Không')}</Badge></TableCell>
+                        <TableCell><Badge variant={item.active ? 'default' : 'secondary'}>{item.active ? (text('Yes', 'Có')) : (text('No', 'Không'))}</Badge></TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
                             <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-status-${item.code}`}>
@@ -416,21 +416,21 @@ export default function CatalogsPage() {
 
             <TabsContent value="pcr-disease" className="mt-0">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'PCR Diseases' : 'Bệnh PCR'} ({pcrDiseasesData.length})</h3>
+                <h3 className="font-medium">{text('PCR Diseases', 'Bệnh PCR')} ({pcrDiseasesData.length})</h3>
                 <Button size="sm" onClick={handleAdd} data-testid="button-add-pcr-disease">
                   <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Disease' : 'Thêm bệnh'}
+                  {text('Add Disease', 'Thêm bệnh')}
                 </Button>
               </div>
               <div className="border rounded-lg">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{language === 'en' ? 'Disease Code' : 'Mã bệnh'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Active' : 'Hoạt động'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                      <TableHead>{text('Disease Code', 'Mã bệnh')}</TableHead>
+                      <TableHead>{text('Name (EN)', 'Tên (EN)')}</TableHead>
+                      <TableHead>{text('Name (VI)', 'Tên (VI)')}</TableHead>
+                      <TableHead>{text('Active', 'Hoạt động')}</TableHead>
+                      <TableHead className="w-24">{text('Actions', 'Thao tác')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -439,7 +439,7 @@ export default function CatalogsPage() {
                         <TableCell><Badge variant="outline">{item.diseaseCode}</Badge></TableCell>
                         <TableCell>{item.displayNameEn}</TableCell>
                         <TableCell>{item.displayNameVi}</TableCell>
-                        <TableCell><Badge variant={item.active ? 'default' : 'secondary'}>{item.active ? (language === 'en' ? 'Yes' : 'Có') : (language === 'en' ? 'No' : 'Không')}</Badge></TableCell>
+                        <TableCell><Badge variant={item.active ? 'default' : 'secondary'}>{item.active ? (text('Yes', 'Có')) : (text('No', 'Không'))}</Badge></TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
                             <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-pcr-${item.diseaseCode}`}>
@@ -459,10 +459,10 @@ export default function CatalogsPage() {
 
             <TabsContent value="feed-additive" className="mt-0">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">{language === 'en' ? 'Feed Additives' : 'Phụ gia thức ăn'} ({feedAdditivesData.length})</h3>
+                <h3 className="font-medium">{text('Feed Additives', 'Phụ gia thức ăn')} ({feedAdditivesData.length})</h3>
                 <Button size="sm" onClick={handleAdd} data-testid="button-add-feed-additive">
                   <Plus className="h-4 w-4 mr-2" />
-                  {language === 'en' ? 'Add Additive' : 'Thêm phụ gia'}
+                  {text('Add Additive', 'Thêm phụ gia')}
                 </Button>
               </div>
               <div className="border rounded-lg">
@@ -470,11 +470,11 @@ export default function CatalogsPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Key</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (EN)' : 'Tên (EN)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Name (VI)' : 'Tên (VI)'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Category' : 'Danh mục'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Description' : 'Mô tả'}</TableHead>
-                      <TableHead className="w-24">{language === 'en' ? 'Actions' : 'Thao tác'}</TableHead>
+                      <TableHead>{text('Name (EN)', 'Tên (EN)')}</TableHead>
+                      <TableHead>{text('Name (VI)', 'Tên (VI)')}</TableHead>
+                      <TableHead>{text('Category', 'Danh mục')}</TableHead>
+                      <TableHead>{text('Description', 'Mô tả')}</TableHead>
+                      <TableHead className="w-24">{text('Actions', 'Thao tác')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -506,7 +506,7 @@ export default function CatalogsPage() {
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-medium flex items-center gap-2">
                   <Settings className="h-4 w-4" />
-                  {language === 'en' ? 'Harvest Summary Settings' : 'Cài đặt tóm tắt thu hoạch'}
+                  {text('Harvest Summary Settings', 'Cài đặt tóm tắt thu hoạch')}
                 </h3>
               </div>
               
@@ -518,11 +518,11 @@ export default function CatalogsPage() {
                 <div className="space-y-6">
                   <div className="border rounded-lg p-4 space-y-4">
                     <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
-                      {language === 'en' ? 'Media Settings' : 'Cài đặt phương tiện'}
+                      {text('Media Settings', 'Cài đặt phương tiện')}
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="space-y-2">
-                        <Label>{language === 'en' ? 'Maximum Photos' : 'Số ảnh tối đa'}</Label>
+                        <Label>{text('Maximum Photos', 'Số ảnh tối đa')}</Label>
                         <Select 
                           value={String(harvestSettings.maxPhotos)} 
                           onValueChange={(v) => handleSettingChange('maxPhotos', parseInt(v))}
@@ -538,7 +538,7 @@ export default function CatalogsPage() {
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label>{language === 'en' ? 'Maximum Videos' : 'Số video tối đa'}</Label>
+                        <Label>{text('Maximum Videos', 'Số video tối đa')}</Label>
                         <Select 
                           value={String(harvestSettings.maxVideos)} 
                           onValueChange={(v) => handleSettingChange('maxVideos', parseInt(v))}
@@ -554,7 +554,7 @@ export default function CatalogsPage() {
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label>{language === 'en' ? 'Media Quality' : 'Chất lượng phương tiện'}</Label>
+                        <Label>{text('Media Quality', 'Chất lượng phương tiện')}</Label>
                         <Select 
                           value={harvestSettings.mediaQuality} 
                           onValueChange={(v) => handleSettingChange('mediaQuality', v)}
@@ -563,9 +563,9 @@ export default function CatalogsPage() {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="low">{language === 'en' ? 'Low (save storage)' : 'Thấp (tiết kiệm lưu trữ)'}</SelectItem>
-                            <SelectItem value="medium">{language === 'en' ? 'Medium' : 'Trung bình'}</SelectItem>
-                            <SelectItem value="high">{language === 'en' ? 'High' : 'Cao'}</SelectItem>
+                            <SelectItem value="low">{text('Low (save storage)', 'Thấp (tiết kiệm lưu trữ)')}</SelectItem>
+                            <SelectItem value="medium">{text('Medium', 'Trung bình')}</SelectItem>
+                            <SelectItem value="high">{text('High', 'Cao')}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -574,12 +574,10 @@ export default function CatalogsPage() {
 
                   <div className="border rounded-lg p-4 space-y-4">
                     <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
-                      {language === 'en' ? 'Display Fields' : 'Các trường hiển thị'}
+                      {text('Display Fields', 'Các trường hiển thị')}
                     </h4>
                     <p className="text-sm text-muted-foreground">
-                      {language === 'en' 
-                        ? 'Choose which fields to display on the public harvest summary page.' 
-                        : 'Chọn các trường hiển thị trên trang tóm tắt thu hoạch công khai.'}
+                      {text('Choose which fields to display on the public harvest summary page.', 'Chọn các trường hiển thị trên trang tóm tắt thu hoạch công khai.')}
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {([
@@ -610,7 +608,7 @@ export default function CatalogsPage() {
                   {updateSettingsMutation.isPending && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      {language === 'en' ? 'Saving...' : 'Đang lưu...'}
+                      {text('Saving...', 'Đang lưu...')}
                     </div>
                   )}
                 </div>
@@ -625,11 +623,11 @@ export default function CatalogsPage() {
           <DialogHeader>
             <DialogTitle>
               {editingKey
-                ? (language === 'en' ? 'Edit Item' : 'Sửa mục')
-                : (language === 'en' ? 'Add New Item' : 'Thêm mục mới')}
+                ? (text('Edit Item', 'Sửa mục'))
+                : (text('Add New Item', 'Thêm mục mới'))}
             </DialogTitle>
             <DialogDescription>
-              {language === 'en' ? 'Fill in the details below' : 'Điền thông tin bên dưới'}
+              {text('Fill in the details below', 'Điền thông tin bên dưới')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -644,7 +642,7 @@ export default function CatalogsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Name (English)' : 'Tên (Tiếng Anh)'} *</Label>
+              <Label>{text('Name (English)', 'Tên (Tiếng Anh)')} *</Label>
               <Input
                 placeholder="Name in English"
                 value={form.nameEn}
@@ -653,7 +651,7 @@ export default function CatalogsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Name (Vietnamese)' : 'Tên (Tiếng Việt)'} *</Label>
+              <Label>{text('Name (Vietnamese)', 'Tên (Tiếng Việt)')} *</Label>
               <Input
                 placeholder="Tên tiếng Việt"
                 value={form.nameVi}
@@ -677,9 +675,9 @@ export default function CatalogsPage() {
 
             {(activeTab === 'treatment' || activeTab === 'supplement' || activeTab === 'feed-additive') && (
               <div className="space-y-2">
-                <Label>{language === 'en' ? 'Category' : 'Danh mục'}</Label>
+                <Label>{text('Category', 'Danh mục')}</Label>
                 <Input
-                  placeholder={language === 'en' ? 'e.g. Antibiotic, Mineral' : 'VD: Kháng sinh, Khoáng'}
+                  placeholder={text('e.g. Antibiotic, Mineral', 'VD: Kháng sinh, Khoáng')}
                   value={form.category}
                   onChange={(e) => setForm(f => ({ ...f, category: e.target.value }))}
                   data-testid="input-catalog-category"
@@ -689,9 +687,9 @@ export default function CatalogsPage() {
 
             {activeTab === 'diagnosis' && (
               <div className="space-y-2">
-                <Label>{language === 'en' ? 'Symptoms' : 'Triệu chứng'}</Label>
+                <Label>{text('Symptoms', 'Triệu chứng')}</Label>
                 <Input
-                  placeholder={language === 'en' ? 'Common symptoms' : 'Triệu chứng thường gặp'}
+                  placeholder={text('Common symptoms', 'Triệu chứng thường gặp')}
                   value={form.symptoms}
                   onChange={(e) => setForm(f => ({ ...f, symptoms: e.target.value }))}
                   data-testid="input-catalog-symptoms"
@@ -700,9 +698,9 @@ export default function CatalogsPage() {
             )}
 
             <div className="space-y-2">
-              <Label>{language === 'en' ? 'Description' : 'Mô tả'}</Label>
+              <Label>{text('Description', 'Mô tả')}</Label>
               <Textarea
-                placeholder={language === 'en' ? 'Enter description...' : 'Nhập mô tả...'}
+                placeholder={text('Enter description...', 'Nhập mô tả...')}
                 value={form.description}
                 onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
                 data-testid="input-catalog-description"
@@ -710,11 +708,11 @@ export default function CatalogsPage() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setIsModalOpen(false)} data-testid="button-catalog-cancel">
-                {language === 'en' ? 'Cancel' : 'Hủy'}
+                {text('Cancel', 'Hủy')}
               </Button>
               <Button className="gradient-bg border-0" onClick={handleSave} disabled={isSaving} data-testid="button-catalog-save">
                 {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {language === 'en' ? 'Save' : 'Lưu'}
+                {text('Save', 'Lưu')}
               </Button>
             </div>
           </div>
@@ -725,17 +723,15 @@ export default function CatalogsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {language === 'en' ? 'Confirm Delete' : 'Xác nhận xóa'}
+              {text('Confirm Delete', 'Xác nhận xóa')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {language === 'en'
-                ? `Are you sure you want to delete "${deleteTarget?.key}"? This action cannot be undone.`
-                : `Bạn có chắc muốn xóa "${deleteTarget?.key}"? Hành động này không thể hoàn tác.`}
+              {text(`Are you sure you want to delete "${deleteTarget?.key}"? This action cannot be undone.`, `Bạn có chắc muốn xóa "${deleteTarget?.key}"? Hành động này không thể hoàn tác.`)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-delete-cancel">
-              {language === 'en' ? 'Cancel' : 'Hủy'}
+              {text('Cancel', 'Hủy')}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deleteTarget && deleteMutation.mutate({ tab: deleteTarget.tab, key: deleteTarget.key })}
@@ -743,7 +739,7 @@ export default function CatalogsPage() {
               data-testid="button-delete-confirm"
             >
               {deleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {language === 'en' ? 'Delete' : 'Xóa'}
+              {text('Delete', 'Xóa')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

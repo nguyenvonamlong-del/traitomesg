@@ -39,7 +39,7 @@ function getDateRange(preset: DatePreset, startDate: string, endDate: string) {
 }
 
 export default function InventoryPage() {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { dailyReports, feedTypes, treatmentTypes, supplementTypes, ponds } = useAppData();
 
   const [datePreset, setDatePreset] = useState<DatePreset>('last30');
@@ -154,12 +154,10 @@ export default function InventoryPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold" data-testid="text-inventory-title">
-          {language === 'en' ? 'Inventory' : 'Kho Hàng'}
+          {text('Inventory', 'Kho Hàng')}
         </h1>
         <p className="text-muted-foreground">
-          {language === 'en' 
-            ? 'Track feed, treatments, and supplements usage across your farm'
-            : 'Theo dõi sử dụng thức ăn, thuốc điều trị và bổ sung trên trang trại'}
+          {text('Track feed, treatments, and supplements usage across your farm', 'Theo dõi sử dụng thức ăn, thuốc điều trị và bổ sung trên trang trại')}
         </p>
       </div>
 
@@ -167,14 +165,14 @@ export default function InventoryPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              {language === 'en' ? 'Total Feed Used' : 'Tổng Thức Ăn Đã Dùng'}
+              {text('Total Feed Used', 'Tổng Thức Ăn Đã Dùng')}
             </CardTitle>
             <Utensils className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalFeedKg.toFixed(1)} kg</div>
             <p className="text-xs text-muted-foreground">
-              {language === 'en' ? 'In selected period' : 'Trong khoảng thời gian đã chọn'}
+              {text('In selected period', 'Trong khoảng thời gian đã chọn')}
             </p>
           </CardContent>
         </Card>
@@ -182,14 +180,14 @@ export default function InventoryPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              {language === 'en' ? 'Treatment Applications' : 'Số Lần Điều Trị'}
+              {text('Treatment Applications', 'Số Lần Điều Trị')}
             </CardTitle>
             <Pill className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalTreatments}</div>
             <p className="text-xs text-muted-foreground">
-              {language === 'en' ? `${treatmentUsage.length} types used` : `${treatmentUsage.length} loại đã dùng`}
+              {text(`${treatmentUsage.length} types used`, `${treatmentUsage.length} loại đã dùng`)}
             </p>
           </CardContent>
         </Card>
@@ -197,14 +195,14 @@ export default function InventoryPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              {language === 'en' ? 'Supplement Applications' : 'Số Lần Bổ Sung'}
+              {text('Supplement Applications', 'Số Lần Bổ Sung')}
             </CardTitle>
             <Sparkles className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalSupplements}</div>
             <p className="text-xs text-muted-foreground">
-              {language === 'en' ? `${supplementUsage.length} types used` : `${supplementUsage.length} loại đã dùng`}
+              {text(`${supplementUsage.length} types used`, `${supplementUsage.length} loại đã dùng`)}
             </p>
           </CardContent>
         </Card>
@@ -214,14 +212,14 @@ export default function InventoryPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
-            {language === 'en' ? 'Filters' : 'Bộ Lọc'}
+            {text('Filters', 'Bộ Lọc')}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium flex items-center gap-2">
               <Calendar className="h-4 w-4" />
-              {language === 'en' ? 'Date Range:' : 'Khoảng Thời Gian:'}
+              {text('Date Range:', 'Khoảng Thời Gian:')}
             </span>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -230,7 +228,7 @@ export default function InventoryPage() {
                 onClick={() => setDatePreset('last7')}
                 data-testid="button-date-last7"
               >
-                {language === 'en' ? 'Last 7 Days' : '7 Ngày Qua'}
+                {text('Last 7 Days', '7 Ngày Qua')}
               </Button>
               <Button
                 variant={datePreset === 'last30' ? 'default' : 'outline'}
@@ -238,7 +236,7 @@ export default function InventoryPage() {
                 onClick={() => setDatePreset('last30')}
                 data-testid="button-date-last30"
               >
-                {language === 'en' ? 'Last 30 Days' : '30 Ngày Qua'}
+                {text('Last 30 Days', '30 Ngày Qua')}
               </Button>
               <Button
                 variant={datePreset === 'last90' ? 'default' : 'outline'}
@@ -246,7 +244,7 @@ export default function InventoryPage() {
                 onClick={() => setDatePreset('last90')}
                 data-testid="button-date-last90"
               >
-                {language === 'en' ? 'Last 90 Days' : '90 Ngày Qua'}
+                {text('Last 90 Days', '90 Ngày Qua')}
               </Button>
               <Button
                 variant={datePreset === 'custom' ? 'default' : 'outline'}
@@ -254,7 +252,7 @@ export default function InventoryPage() {
                 onClick={() => setDatePreset('custom')}
                 data-testid="button-date-custom"
               >
-                {language === 'en' ? 'Custom' : 'Tùy Chỉnh'}
+                {text('Custom', 'Tùy Chỉnh')}
               </Button>
             </div>
           </div>
@@ -282,17 +280,17 @@ export default function InventoryPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-medium">
-                {language === 'en' ? 'Ponds:' : 'Ao:'}
+                {text('Ponds:', 'Ao:')}
                 {selectedPonds.length > 0 && (
                   <Badge variant="secondary" className="ml-2">{selectedPonds.length}</Badge>
                 )}
               </span>
               <div className="flex gap-2">
                 <Button variant="ghost" size="sm" onClick={selectAllPonds} data-testid="button-select-all-ponds">
-                  {language === 'en' ? 'Select All' : 'Chọn Tất Cả'}
+                  {text('Select All', 'Chọn Tất Cả')}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={clearPonds} data-testid="button-clear-ponds">
-                  {language === 'en' ? 'Clear' : 'Xóa'}
+                  {text('Clear', 'Xóa')}
                 </Button>
               </div>
             </div>
@@ -326,12 +324,10 @@ export default function InventoryPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Package className="h-5 w-5" />
-            {language === 'en' ? 'Usage Details' : 'Chi Tiết Sử Dụng'}
+            {text('Usage Details', 'Chi Tiết Sử Dụng')}
           </CardTitle>
           <CardDescription>
-            {language === 'en'
-              ? `Showing data from ${filteredReports.length} reports`
-              : `Hiển thị dữ liệu từ ${filteredReports.length} báo cáo`}
+            {text(`Showing data from ${filteredReports.length} reports`, `Hiển thị dữ liệu từ ${filteredReports.length} báo cáo`)}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -339,30 +335,30 @@ export default function InventoryPage() {
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="feed" className="flex items-center gap-2" data-testid="tab-feed">
                 <Utensils className="h-4 w-4" />
-                {language === 'en' ? 'Feed' : 'Thức Ăn'}
+                {text('Feed', 'Thức Ăn')}
               </TabsTrigger>
               <TabsTrigger value="treatments" className="flex items-center gap-2" data-testid="tab-treatments">
                 <Pill className="h-4 w-4" />
-                {language === 'en' ? 'Treatments' : 'Điều Trị'}
+                {text('Treatments', 'Điều Trị')}
               </TabsTrigger>
               <TabsTrigger value="supplements" className="flex items-center gap-2" data-testid="tab-supplements">
                 <Sparkles className="h-4 w-4" />
-                {language === 'en' ? 'Supplements' : 'Bổ Sung'}
+                {text('Supplements', 'Bổ Sung')}
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="feed" className="mt-4">
               {feedUsage.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  {language === 'en' ? 'No feed usage data in selected period' : 'Không có dữ liệu thức ăn trong khoảng thời gian đã chọn'}
+                  {text('No feed usage data in selected period', 'Không có dữ liệu thức ăn trong khoảng thời gian đã chọn')}
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{language === 'en' ? 'Feed Type' : 'Loại Thức Ăn'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Total Used (kg)' : 'Tổng Đã Dùng (kg)'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Feed Count' : 'Số Lần Cho Ăn'}</TableHead>
+                      <TableHead>{text('Feed Type', 'Loại Thức Ăn')}</TableHead>
+                      <TableHead className="text-right">{text('Total Used (kg)', 'Tổng Đã Dùng (kg)')}</TableHead>
+                      <TableHead className="text-right">{text('Feed Count', 'Số Lần Cho Ăn')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -374,7 +370,7 @@ export default function InventoryPage() {
                       </TableRow>
                     ))}
                     <TableRow className="font-bold bg-muted/50">
-                      <TableCell>{language === 'en' ? 'Total' : 'Tổng'}</TableCell>
+                      <TableCell>{text('Total', 'Tổng')}</TableCell>
                       <TableCell className="text-right">{totalFeedKg.toFixed(1)}</TableCell>
                       <TableCell className="text-right">{feedUsage.reduce((sum, f) => sum + f.feedCount, 0)}</TableCell>
                     </TableRow>
@@ -386,16 +382,16 @@ export default function InventoryPage() {
             <TabsContent value="treatments" className="mt-4">
               {treatmentUsage.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  {language === 'en' ? 'No treatment usage data in selected period' : 'Không có dữ liệu điều trị trong khoảng thời gian đã chọn'}
+                  {text('No treatment usage data in selected period', 'Không có dữ liệu điều trị trong khoảng thời gian đã chọn')}
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{language === 'en' ? 'Treatment Type' : 'Loại Điều Trị'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Total Amount' : 'Tổng Số Lượng'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Unit' : 'Đơn Vị'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Applications' : 'Số Lần Áp Dụng'}</TableHead>
+                      <TableHead>{text('Treatment Type', 'Loại Điều Trị')}</TableHead>
+                      <TableHead className="text-right">{text('Total Amount', 'Tổng Số Lượng')}</TableHead>
+                      <TableHead>{text('Unit', 'Đơn Vị')}</TableHead>
+                      <TableHead className="text-right">{text('Applications', 'Số Lần Áp Dụng')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -408,7 +404,7 @@ export default function InventoryPage() {
                       </TableRow>
                     ))}
                     <TableRow className="font-bold bg-muted/50">
-                      <TableCell>{language === 'en' ? 'Total' : 'Tổng'}</TableCell>
+                      <TableCell>{text('Total', 'Tổng')}</TableCell>
                       <TableCell className="text-right">{treatmentUsage.reduce((sum, t) => sum + t.totalAmount, 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{totalTreatments}</TableCell>
                     </TableRow>
@@ -420,16 +416,16 @@ export default function InventoryPage() {
             <TabsContent value="supplements" className="mt-4">
               {supplementUsage.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  {language === 'en' ? 'No supplement usage data in selected period' : 'Không có dữ liệu bổ sung trong khoảng thời gian đã chọn'}
+                  {text('No supplement usage data in selected period', 'Không có dữ liệu bổ sung trong khoảng thời gian đã chọn')}
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{language === 'en' ? 'Supplement Type' : 'Loại Bổ Sung'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Total Amount' : 'Tổng Số Lượng'}</TableHead>
-                      <TableHead>{language === 'en' ? 'Unit' : 'Đơn Vị'}</TableHead>
-                      <TableHead className="text-right">{language === 'en' ? 'Applications' : 'Số Lần Áp Dụng'}</TableHead>
+                      <TableHead>{text('Supplement Type', 'Loại Bổ Sung')}</TableHead>
+                      <TableHead className="text-right">{text('Total Amount', 'Tổng Số Lượng')}</TableHead>
+                      <TableHead>{text('Unit', 'Đơn Vị')}</TableHead>
+                      <TableHead className="text-right">{text('Applications', 'Số Lần Áp Dụng')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -442,7 +438,7 @@ export default function InventoryPage() {
                       </TableRow>
                     ))}
                     <TableRow className="font-bold bg-muted/50">
-                      <TableCell>{language === 'en' ? 'Total' : 'Tổng'}</TableCell>
+                      <TableCell>{text('Total', 'Tổng')}</TableCell>
                       <TableCell className="text-right">{supplementUsage.reduce((sum, s) => sum + s.totalAmount, 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{totalSupplements}</TableCell>
                     </TableRow>

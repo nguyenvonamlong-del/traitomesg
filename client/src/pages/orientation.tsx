@@ -194,19 +194,17 @@ const roleDescriptions = {
 };
 
 export default function OrientationPage() {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { user } = useAuth();
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold" data-testid="text-orientation-title">
-          {language === 'en' ? 'Welcome to Shrimp Farm Operations' : 'Chào Mừng Đến Quản Lý Trang Trại Tôm'}
+          {text('Welcome to Shrimp Farm Operations', 'Chào Mừng Đến Quản Lý Trang Trại Tôm')}
         </h1>
         <p className="text-lg text-muted-foreground mt-2">
-          {language === 'en' 
-            ? 'This guide will help you understand all the features available in the application.'
-            : 'Hướng dẫn này sẽ giúp bạn hiểu tất cả các tính năng có sẵn trong ứng dụng.'}
+          {text('This guide will help you understand all the features available in the application.', 'Hướng dẫn này sẽ giúp bạn hiểu tất cả các tính năng có sẵn trong ứng dụng.')}
         </p>
       </div>
 
@@ -214,7 +212,7 @@ export default function OrientationPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5" />
-            {language === 'en' ? 'Your Role & Permissions' : 'Vai Trò & Quyền Hạn Của Bạn'}
+            {text('Your Role & Permissions', 'Vai Trò & Quyền Hạn Của Bạn')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -223,11 +221,11 @@ export default function OrientationPage() {
               {user?.role || 'Guest'}
             </Badge>
             <span className="text-muted-foreground">
-              {language === 'en' ? `Logged in as ${user?.displayName || user?.username}` : `Đăng nhập với tư cách ${user?.displayName || user?.username}`}
+              {text(`Logged in as ${user?.displayName || user?.username}`, `Đăng nhập với tư cách ${user?.displayName || user?.username}`)}
             </span>
           </div>
           <p className="text-sm">
-            {user?.role && roleDescriptions[user.role as keyof typeof roleDescriptions]?.[language === 'en' ? 'en' : 'vi']}
+            {user?.role && roleDescriptions[user.role as keyof typeof roleDescriptions]?.[language === 'vi' ? 'vi' : 'en']}
           </p>
         </CardContent>
       </Card>
@@ -236,7 +234,7 @@ export default function OrientationPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Zap className="h-5 w-5" />
-            {language === 'en' ? 'Quick Tips' : 'Mẹo Nhanh'}
+            {text('Quick Tips', 'Mẹo Nhanh')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -244,33 +242,25 @@ export default function OrientationPage() {
             <li className="flex items-start gap-2">
               <Globe className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? 'Switch between English and Vietnamese using the language toggle in the header.'
-                  : 'Chuyển đổi giữa tiếng Anh và tiếng Việt bằng nút ngôn ngữ trên tiêu đề.'}
+                {text('Switch between English and Vietnamese using the language toggle in the header.', 'Chuyển đổi giữa tiếng Anh và tiếng Việt bằng nút ngôn ngữ trên tiêu đề.')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <Moon className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? 'Toggle dark/light mode using the theme button in the header.'
-                  : 'Chuyển đổi chế độ tối/sáng bằng nút chủ đề trên tiêu đề.'}
+                {text('Toggle dark/light mode using the theme button in the header.', 'Chuyển đổi chế độ tối/sáng bằng nút chủ đề trên tiêu đề.')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <MessageCircle className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? 'Click the chat bubble in the bottom-right to open the Farm Assistant.'
-                  : 'Nhấp vào bong bóng chat ở góc dưới bên phải để mở Trợ Lý Trang Trại.'}
+                {text('Click the chat bubble in the bottom-right to open the Farm Assistant.', 'Nhấp vào bong bóng chat ở góc dưới bên phải để mở Trợ Lý Trang Trại.')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <History className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? 'Harvest records include QR codes for easy public sharing with buyers.'
-                  : 'Bản ghi thu hoạch bao gồm mã QR để chia sẻ công khai dễ dàng với người mua.'}
+                {text('Harvest records include QR codes for easy public sharing with buyers.', 'Bản ghi thu hoạch bao gồm mã QR để chia sẻ công khai dễ dàng với người mua.')}
               </span>
             </li>
           </ul>
@@ -281,12 +271,10 @@ export default function OrientationPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <BarChart3 className="h-5 w-5" />
-            {language === 'en' ? 'Feature Guide' : 'Hướng Dẫn Tính Năng'}
+            {text('Feature Guide', 'Hướng Dẫn Tính Năng')}
           </CardTitle>
           <CardDescription>
-            {language === 'en' 
-              ? 'Click on each section to learn more about the features.'
-              : 'Nhấp vào từng phần để tìm hiểu thêm về các tính năng.'}
+            {text('Click on each section to learn more about the features.', 'Nhấp vào từng phần để tìm hiểu thêm về các tính năng.')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -330,7 +318,7 @@ export default function OrientationPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Clipboard className="h-5 w-5" />
-            {language === 'en' ? 'Getting Started Checklist' : 'Danh Sách Bắt Đầu'}
+            {text('Getting Started Checklist', 'Danh Sách Bắt Đầu')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -338,41 +326,31 @@ export default function OrientationPage() {
             <li className="flex items-start gap-2">
               <ChevronRight className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? '1. Check the Dashboard to see an overview of all ponds'
-                  : '1. Kiểm tra Bảng Điều Khiển để xem tổng quan tất cả ao'}
+                {text('1. Check the Dashboard to see an overview of all ponds', '1. Kiểm tra Bảng Điều Khiển để xem tổng quan tất cả ao')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <ChevronRight className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? '2. Visit the Ponds page to see detailed information for each pond'
-                  : '2. Truy cập trang Ao Nuôi để xem thông tin chi tiết từng ao'}
+                {text('2. Visit the Ponds page to see detailed information for each pond', '2. Truy cập trang Ao Nuôi để xem thông tin chi tiết từng ao')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <ChevronRight className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? '3. Submit your first Daily Report for a pond'
-                  : '3. Gửi Báo Cáo Hàng Ngày đầu tiên cho một ao'}
+                {text('3. Submit your first Daily Report for a pond', '3. Gửi Báo Cáo Hàng Ngày đầu tiên cho một ao')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <ChevronRight className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? '4. Try the Farm Assistant chatbot to ask questions about your farm'
-                  : '4. Thử Trợ Lý Trang Trại (chatbot) để hỏi về trang trại của bạn'}
+                {text('4. Try the Farm Assistant chatbot to ask questions about your farm', '4. Thử Trợ Lý Trang Trại (chatbot) để hỏi về trang trại của bạn')}
               </span>
             </li>
             <li className="flex items-start gap-2">
               <ChevronRight className="h-5 w-5 mt-0.5 text-primary" />
               <span>
-                {language === 'en' 
-                  ? '5. Explore the Inventory page to track feed and treatment usage'
-                  : '5. Khám phá trang Kho Hàng để theo dõi sử dụng thức ăn và thuốc'}
+                {text('5. Explore the Inventory page to track feed and treatment usage', '5. Khám phá trang Kho Hàng để theo dõi sử dụng thức ăn và thuốc')}
               </span>
             </li>
           </ul>
@@ -380,9 +358,7 @@ export default function OrientationPage() {
       </Card>
 
       <div className="text-center text-sm text-muted-foreground pb-6">
-        {language === 'en' 
-          ? 'Need help? Use the Farm Assistant chatbot or contact your administrator.'
-          : 'Cần trợ giúp? Sử dụng Trợ Lý Trang Trại hoặc liên hệ quản trị viên.'}
+        {text('Need help? Use the Farm Assistant chatbot or contact your administrator.', 'Cần trợ giúp? Sử dụng Trợ Lý Trang Trại hoặc liên hệ quản trị viên.')}
       </div>
     </div>
   );

@@ -1,12 +1,13 @@
 import { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
 import type { TranslationKey } from '@shared/schema';
 
-type Language = 'en' | 'vi';
+type Language = 'en' | 'vi' | 'ko';
 
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: TranslationKey) => string;
+  text: (en: string, vi: string, ko?: string) => string;
   toggleLanguage: () => void;
 }
 
@@ -167,6 +168,84 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
     'chatbot.placeholder': 'Hỏi về trang trại của bạn...',
     'chatbot.greeting': 'Xin chào! Tôi là trợ lý trang trại của bạn. Tôi có thể giúp gì cho bạn?',
   },
+  ko: {
+    'app.title': '새우 양식장 운영',
+    'nav.dashboard': '대시보드',
+    'nav.ponds': '양식장',
+    'nav.dailyReport': '일일 보고서',
+    'nav.bulkReport': '일괄 보고서',
+    'nav.inventory': '재고',
+    'nav.catalogs': '카탈로그',
+    'nav.alerts': '알림',
+    'nav.auditLogs': '감사 로그',
+    'nav.settings': '설정',
+    'nav.orientation': '도움말',
+    'nav.logout': '로그아웃',
+    'auth.login': '로그인',
+    'auth.username': '사용자 이름',
+    'auth.password': '비밀번호',
+    'auth.rememberMe': '로그인 유지',
+    'auth.loginButton': '로그인',
+    'auth.invalidCredentials': '사용자 이름 또는 비밀번호가 잘못되었습니다',
+    'dashboard.title': '대시보드',
+    'dashboard.totalPonds': '전체 양식장',
+    'dashboard.activePonds': '운영 중',
+    'dashboard.criticalAlerts': '긴급 알림',
+    'dashboard.reportsToday': '오늘 보고서',
+    'dashboard.pondStatus': '양식장 상태',
+    'dashboard.recentAlerts': '최근 알림',
+    'dashboard.trendingAnalysis': '추세 분석',
+    'dashboard.selectPonds': '양식장 선택',
+    'dashboard.selectMetrics': '지표 선택',
+    'ponds.title': '양식장',
+    'ponds.transfer': '이동',
+    'ponds.search': '양식장 검색...',
+    'ponds.filterStatus': '상태별 필터',
+    'ponds.viewDetails': '상세 보기',
+    'ponds.zone': '구역',
+    'ponds.size': '면적',
+    'ponds.depth': '수심',
+    'status.good': '양호',
+    'status.warning': '주의',
+    'status.bad': '위험',
+    'metrics.temperature': '수온',
+    'metrics.dissolvedOxygen': '용존산소',
+    'metrics.pH': 'pH',
+    'metrics.size': '크기 (g)',
+    'metrics.adg': 'ADG (g/일)',
+    'metrics.feed': '사료 (kg)',
+    'metrics.mortality': '폐사 (kg)',
+    'metrics.doc': '사육일수',
+    'report.title': '일일 보고서',
+    'report.pond': '양식장',
+    'report.date': '날짜',
+    'report.submit': '보고서 제출',
+    'report.treatments': '처리',
+    'report.supplements': '보충제',
+    'report.addTreatment': '처리 추가',
+    'report.addSupplement': '보충제 추가',
+    'transfer.title': '이동',
+    'transfer.source': '원래 양식장',
+    'transfer.destination': '대상 양식장',
+    'transfer.biomass': '생체량 (kg)',
+    'transfer.mortality': '폐사 (kg)',
+    'transfer.notes': '메모',
+    'transfer.confirm': '이동 확인',
+    'transfer.success': '이동이 완료되었습니다!',
+    'common.save': '저장',
+    'common.cancel': '취소',
+    'common.delete': '삭제',
+    'common.edit': '수정',
+    'common.add': '추가',
+    'common.search': '검색',
+    'common.filter': '필터',
+    'common.all': '전체',
+    'common.loading': '로딩 중...',
+    'common.noData': '데이터 없음',
+    'chatbot.title': '양식장 도우미',
+    'chatbot.placeholder': '양식장에 대해 질문하세요...',
+    'chatbot.greeting': '안녕하세요! 양식장 도우미입니다. 무엇을 도와드릴까요?',
+  },
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -186,7 +265,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLanguage = useCallback(() => {
-    setLanguageState((prev) => (prev === 'en' ? 'vi' : 'en'));
+    setLanguageState((prev) => {
+      if (prev === 'en') return 'vi';
+      if (prev === 'vi') return 'ko';
+      return 'en';
+    });
   }, []);
 
   const t = useCallback(
@@ -196,8 +279,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     [language]
   );
 
+  const text = useCallback(
+    (en: string, vi: string, ko?: string): string => {
+      if (language === 'vi') return vi;
+      if (language === 'ko') return ko || en;
+      return en;
+    },
+    [language]
+  );
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, toggleLanguage }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, text, toggleLanguage }}>
       {children}
     </LanguageContext.Provider>
   );

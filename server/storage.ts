@@ -72,6 +72,7 @@ export interface IStorage {
   
   // Alert operations
   getAlerts(): Promise<Alert[]>;
+  createAlert(alert: Omit<Alert, 'id'>): Promise<Alert>;
   updateAlertStatus(alertId: string, status: string, resolvedAt?: string): Promise<Alert | undefined>;
   
   // Alert Rule operations
@@ -610,6 +611,13 @@ export class MemStorage implements IStorage {
   
   async getAlerts(): Promise<Alert[]> {
     return Array.from(this.alerts.values());
+  }
+
+  async createAlert(alert: Omit<Alert, 'id'>): Promise<Alert> {
+    const id = `alert-${randomUUID()}`;
+    const newAlert = { ...alert, id } as Alert;
+    this.alerts.set(id, newAlert);
+    return newAlert;
   }
   
   async updateAlertStatus(alertId: string, status: string, resolvedAt?: string): Promise<Alert | undefined> {

@@ -37,6 +37,16 @@ interface HarvestSettings {
   mediaQuality: 'low' | 'medium' | 'high';
 }
 
+interface PondInfo {
+  geneticLine?: string;
+  hatchery?: string;
+  postLarvaStage?: string;
+  postLarvaAge?: number;
+  farmSource?: string;
+  harvestCategory?: string;
+  pondMediaUrls?: Array<{ url: string; type: string; label?: string }>;
+}
+
 interface PublicHarvestData {
   harvest: {
     id: string;
@@ -56,12 +66,14 @@ interface PublicHarvestData {
     totalMortalityKg?: number;
     biomassKg?: number;
     shrimpTypeKey?: string;
+    shrimpSizeG?: number;
     shrimpTypeName: string;
     dissolvedOxygen?: number;
     temperature?: number;
     pH?: number;
     publicId?: string;
   };
+  pondInfo?: PondInfo;
   media: {
     photos: HarvestMedia[];
     videos: HarvestMedia[];
@@ -178,7 +190,7 @@ export default function PublicHarvestPage() {
     );
   }
   
-  const { harvest, media, settings } = data;
+  const { harvest, pondInfo, media, settings } = data;
   
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background p-4 md:p-8">
@@ -230,6 +242,14 @@ export default function PublicHarvestPage() {
                     value={harvest.amountKg} 
                     unit="kg" 
                   />
+                  {harvest.shrimpSizeG && (
+                    <StatCard 
+                      icon={Scale} 
+                      label="Shrimp Size" 
+                      value={harvest.shrimpSizeG.toFixed(1)} 
+                      unit="g" 
+                    />
+                  )}
                   {settings.showTotalFeed && (
                     <StatCard 
                       icon={Utensils} 
@@ -304,6 +324,48 @@ export default function PublicHarvestPage() {
           </CardContent>
         </Card>
         
+        {pondInfo && (pondInfo.geneticLine || pondInfo.hatchery || pondInfo.postLarvaStage || pondInfo.farmSource || pondInfo.harvestCategory) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Pond Source Information</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {pondInfo.geneticLine && (
+                  <div data-testid="public-genetic-line">
+                    <p className="text-sm text-muted-foreground">Genetic Line</p>
+                    <p className="font-medium">{pondInfo.geneticLine}</p>
+                  </div>
+                )}
+                {pondInfo.hatchery && (
+                  <div data-testid="public-hatchery">
+                    <p className="text-sm text-muted-foreground">Hatchery</p>
+                    <p className="font-medium">{pondInfo.hatchery}</p>
+                  </div>
+                )}
+                {pondInfo.postLarvaStage && (
+                  <div data-testid="public-post-larva-stage">
+                    <p className="text-sm text-muted-foreground">Post Larva Stage</p>
+                    <p className="font-medium">{pondInfo.postLarvaStage}{pondInfo.postLarvaAge ? ` (${pondInfo.postLarvaAge} days)` : ''}</p>
+                  </div>
+                )}
+                {pondInfo.farmSource && (
+                  <div data-testid="public-farm-source">
+                    <p className="text-sm text-muted-foreground">Farm Source</p>
+                    <p className="font-medium">{pondInfo.farmSource}</p>
+                  </div>
+                )}
+                {pondInfo.harvestCategory && (
+                  <div data-testid="public-harvest-category">
+                    <p className="text-sm text-muted-foreground">Harvest Category</p>
+                    <p className="font-medium">{pondInfo.harvestCategory}</p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {(media.photos.length > 0 || media.videos.length > 0) && (
           <Card>
             <CardHeader>

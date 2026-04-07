@@ -40,7 +40,7 @@ interface TransferPondModalProps {
 }
 
 export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { ponds, addPondTransfer, getLatestSensorReading } = useAppData();
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
@@ -110,9 +110,7 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
         <DialogHeader>
           <DialogTitle>{t('transfer.title')}</DialogTitle>
           <DialogDescription>
-            {language === 'en'
-              ? 'Transfer shrimp biomass between ponds'
-              : 'Chuyển sinh khối tôm giữa các ao'}
+            {text('Transfer shrimp biomass between ponds', 'Chuyển sinh khối tôm giữa các ao')}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,9 +121,7 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
             </div>
             <h3 className="text-lg font-semibold mb-2">{t('transfer.success')}</h3>
             <p className="text-muted-foreground">
-              {language === 'en'
-                ? `Transferred ${netTransfer.toFixed(1)} kg from ${sourcePondId} to ${destinationPondId}`
-                : `Đã chuyển ${netTransfer.toFixed(1)} kg từ ${sourcePondId} sang ${destinationPondId}`}
+              {text(`Transferred ${netTransfer.toFixed(1)} kg from ${sourcePondId} to ${destinationPondId}`, `Đã chuyển ${netTransfer.toFixed(1)} kg từ ${sourcePondId} sang ${destinationPondId}`)}
             </p>
           </div>
         ) : (
@@ -143,7 +139,7 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-source-pond">
-                            <SelectValue placeholder={language === 'en' ? 'Select source' : 'Chọn ao nguồn'} />
+                            <SelectValue placeholder={text('Select source', 'Chọn ao nguồn')} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -171,7 +167,7 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-destination-pond">
-                            <SelectValue placeholder={language === 'en' ? 'Select destination' : 'Chọn ao đích'} />
+                            <SelectValue placeholder={text('Select destination', 'Chọn ao đích')} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -298,25 +294,25 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
                 <Card className="bg-muted/50">
                   <CardContent className="p-4">
                     <h4 className="font-medium mb-3">
-                      {language === 'en' ? 'Transfer Summary' : 'Tóm tắt chuyển'}
+                      {text('Transfer Summary', 'Tóm tắt chuyển')}
                     </h4>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                       <div>
-                        <p className="text-muted-foreground">{language === 'en' ? 'Total Biomass' : 'Tổng sinh khối'}</p>
+                        <p className="text-muted-foreground">{text('Total Biomass', 'Tổng sinh khối')}</p>
                         <p className="font-medium">{biomassKg.toFixed(1)} kg</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">{language === 'en' ? 'Mortality' : 'Hao hụt'}</p>
+                        <p className="text-muted-foreground">{text('Mortality', 'Hao hụt')}</p>
                         <p className={`font-medium ${mortalityKg > 0 ? 'text-destructive' : ''}`}>
                           {mortalityKg.toFixed(1)} kg
                         </p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">{language === 'en' ? 'Net Transfer' : 'Chuyển ròng'}</p>
+                        <p className="text-muted-foreground">{text('Net Transfer', 'Chuyển ròng')}</p>
                         <p className="font-medium text-green-600">{netTransfer.toFixed(1)} kg</p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">{language === 'en' ? 'Mortality Rate' : 'Tỷ lệ hao hụt'}</p>
+                        <p className="text-muted-foreground">{text('Mortality Rate', 'Tỷ lệ hao hụt')}</p>
                         <p className={`font-medium ${mortalityRate > 5 ? 'text-destructive' : ''}`}>
                           {mortalityRate.toFixed(1)}%
                         </p>
@@ -325,7 +321,7 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
                     {mortalityRate > 5 && (
                       <div className="mt-3 flex items-center gap-2 text-sm text-destructive">
                         <AlertTriangle className="h-4 w-4" />
-                        {language === 'en' ? 'High mortality rate detected' : 'Tỷ lệ hao hụt cao'}
+                        {text('High mortality rate detected', 'Tỷ lệ hao hụt cao')}
                       </div>
                     )}
                   </CardContent>
@@ -342,7 +338,7 @@ export function TransferPondModal({ isOpen, onClose }: TransferPondModalProps) {
                     <FormControl>
                       <Textarea
                         {...field}
-                        placeholder={language === 'en' ? 'Add any notes about this transfer...' : 'Thêm ghi chú về lần chuyển này...'}
+                        placeholder={text('Add any notes about this transfer...', 'Thêm ghi chú về lần chuyển này...')}
                         className="resize-none"
                         rows={3}
                         data-testid="input-notes"

@@ -625,7 +625,7 @@ export async function registerRoutes(
       return res.status(400).json({ error: "Invalid request", details: result.error.flatten() });
     }
     
-    const { pondId, harvestType, methodType, amountKg, mortalityKg, notes, dateRangeType } = result.data;
+    const { pondId, harvestType, methodType, amountKg, mortalityKg, shrimpSizeG, notes, dateRangeType } = result.data;
     const user = (req as any).user;
     
     // Calculate date range based on dateRangeType
@@ -708,6 +708,7 @@ export async function registerRoutes(
       totalMortalityKg,
       biomassKg: amountKg, // Use harvested amount as biomass
       shrimpTypeKey: pond?.currentShrimpTypeKey || undefined,
+      shrimpSizeG: shrimpSizeG || undefined,
       dissolvedOxygen: latestReport?.dissolvedOxygen || undefined,
       temperature: latestReport?.temperature || undefined,
       pH: latestReport?.pH || undefined,
@@ -754,6 +755,17 @@ export async function registerRoutes(
     return res.json(updated);
   });
   
+  app.post("/api/data-verification/run", async (req, res) => {
+    try {
+      const { runDataVerification } = await import('./services/dataVerificationService');
+      const result = await runDataVerification(storage);
+      return res.json(result);
+    } catch (error: any) {
+      console.error('Data verification error:', error);
+      return res.status(500).json({ error: 'Data verification failed', message: error.message });
+    }
+  });
+
   // Alert Rule routes
   app.get("/api/alert-rules", async (req, res) => {
     const rules = await storage.getAlertRules();
@@ -1170,7 +1182,7 @@ export async function registerRoutes(
   });
 
   app.post("/api/chat/message", async (req, res) => {
-    const { message } = req.body;
+    const { message, language } = req.body;
     
     if (!message) {
       return res.status(400).json({ error: "Message is required" });
@@ -1188,8 +1200,15 @@ export async function registerRoutes(
       const alerts = await storage.getAlerts();
       const dailyReports = await storage.getDailyReports();
       
+      const langInstruction = language === 'vi' 
+        ? 'Respond in Vietnamese (Tiếng Việt).' 
+        : language === 'ko' 
+          ? 'Respond in Korean (한국어).' 
+          : 'Respond in English.';
+      
       const farmContext = `
-You are a helpful shrimp farm assistant. Here's the current farm status:
+You are a helpful shrimp farm assistant. ${langInstruction}
+Here's the current farm status:
 - Total ponds: ${ponds.length}
 - Good status ponds: ${ponds.filter(p => p.status === 'GOOD').length}
 - Warning ponds: ${ponds.filter(p => p.status === 'WARNING').length}
@@ -1278,6 +1297,15 @@ Respond helpfully about the farm status, water quality, growth metrics, or any o
           ...harvest,
           pondName: pond?.pondId || harvest.pondId,
           shrimpTypeName,
+        },
+        pondInfo: {
+          geneticLine: pond?.geneticLine,
+          hatchery: pond?.hatchery,
+          postLarvaStage: pond?.postLarvaStage,
+          postLarvaAge: pond?.postLarvaAge,
+          farmSource: pond?.farmSource,
+          harvestCategory: pond?.harvestCategory,
+          pondMediaUrls: pond?.mediaUrls,
         },
         media: {
           photos,

@@ -47,7 +47,7 @@ function getDateRange(preset: string, startDate: string, endDate: string) {
 }
 
 export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMortalitySummaryProps) {
-  const { language } = useLanguage();
+  const { language, text } = useLanguage();
   const { dailyReports: allDailyReports, harvests: allHarvests, pondTransfers: allTransfers } = useAppData();
   const [datePreset, setDatePreset] = useState<'last7' | 'last30' | 'last90' | 'custom'>('last30');
   const [startDate, setStartDate] = useState('');
@@ -165,16 +165,16 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
         <div className="flex flex-col gap-4">
           <div>
             <CardTitle className="text-lg">
-              {language === 'en' ? 'Feed, Mortality, Biomass, & Harvested Summary' : 'Tóm tắt Thức ăn, Hao hụt, Sinh khối & Thu hoạch'}
+              {text('Feed, Mortality, Biomass, & Harvested Summary', 'Tóm tắt Thức ăn, Hao hụt, Sinh khối & Thu hoạch')}
             </CardTitle>
             <CardDescription>
-              {language === 'en' ? 'Net Biomass = Food Fed - Mortality + Transfer In - Transfer Out - Harvested' : 'Sinh khối ròng = Thức ăn - Hao hụt + Chuyển vào - Chuyển ra - Thu hoạch'}
+              {text('Net Biomass = Food Fed - Mortality + Transfer In - Transfer Out - Harvested', 'Sinh khối ròng = Thức ăn - Hao hụt + Chuyển vào - Chuyển ra - Thu hoạch')}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">{language === 'en' ? 'Date Range:' : 'Khoảng thời gian:'}</span>
+              <span className="text-sm text-muted-foreground">{text('Date Range:', 'Khoảng thời gian:')}</span>
             </div>
             <div className="flex flex-wrap gap-1">
               {(['last7', 'last30', 'last90', 'custom'] as const).map((preset) => (
@@ -185,10 +185,10 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
                   onClick={() => setDatePreset(preset)}
                   data-testid={`button-${idPrefix}-${preset}`}
                 >
-                  {preset === 'last7' ? (language === 'en' ? 'Last 7 days' : '7 ngày') :
-                   preset === 'last30' ? (language === 'en' ? 'Last 30 days' : '30 ngày') :
-                   preset === 'last90' ? (language === 'en' ? 'Last 90 days' : '90 ngày') :
-                   (language === 'en' ? 'Custom' : 'Tùy chỉnh')}
+                  {preset === 'last7' ? (text('Last 7 days', '7 ngày')) :
+                   preset === 'last30' ? (text('Last 30 days', '30 ngày')) :
+                   preset === 'last90' ? (text('Last 90 days', '90 ngày')) :
+                   (text('Custom', 'Tùy chỉnh'))}
                 </Button>
               ))}
             </div>
@@ -220,12 +220,12 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
             <TableHeader>
               <TableRow>
                 <TableHead>Pond ID</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Food Fed' : 'Thức ăn'}</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Mortality' : 'Hao hụt'}</TableHead>
-                <TableHead className="text-right text-green-600 dark:text-green-400">{language === 'en' ? 'Transfer In' : 'Chuyển vào'}</TableHead>
-                <TableHead className="text-right text-orange-600 dark:text-orange-400">{language === 'en' ? 'Transfer Out' : 'Chuyển ra'}</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Harvested' : 'Thu hoạch'}</TableHead>
-                <TableHead className="text-right">{language === 'en' ? 'Net Biomass' : 'Sinh khối ròng'}</TableHead>
+                <TableHead className="text-right">{text('Food Fed', 'Thức ăn')}</TableHead>
+                <TableHead className="text-right">{text('Mortality', 'Hao hụt')}</TableHead>
+                <TableHead className="text-right text-green-600 dark:text-green-400">{text('Transfer In', 'Chuyển vào')}</TableHead>
+                <TableHead className="text-right text-orange-600 dark:text-orange-400">{text('Transfer Out', 'Chuyển ra')}</TableHead>
+                <TableHead className="text-right">{text('Harvested', 'Thu hoạch')}</TableHead>
+                <TableHead className="text-right">{text('Net Biomass', 'Sinh khối ròng')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -254,7 +254,7 @@ export function FeedMortalitySummary({ pondId, idPrefix = 'summary' }: FeedMorta
                 </TableRow>
               ))}
               <TableRow className="bg-muted/50 font-medium">
-                <TableCell>{language === 'en' ? 'Grand Total' : 'Tổng cộng'}</TableCell>
+                <TableCell>{text('Grand Total', 'Tổng cộng')}</TableCell>
                 <TableCell className="text-right">{grandTotals.totalFood.toFixed(1)}</TableCell>
                 <TableCell className={`text-right ${grandTotals.totalMortality > 30 ? 'text-destructive' : ''}`}>
                   {grandTotals.totalMortality.toFixed(2)}

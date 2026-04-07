@@ -17,7 +17,7 @@ export function FarmChatbot() {
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { t, language } = useLanguage();
+  const { t, language, text } = useLanguage();
   const { ponds, alerts, dailyReports, sensorReadings, harvests, feedTypes, treatmentTypes, supplementTypes } = useAppData();
 
   // Track previous language to detect changes
@@ -60,9 +60,7 @@ export function FarmChatbot() {
       const criticalAlerts = alerts.filter(a => a.severity === 'CRITICAL' && a.status === 'OPEN');
       if (criticalAlerts.length === 0) {
         return {
-          content: language === 'en' 
-            ? 'Great news! There are no critical alerts at the moment. All ponds are operating normally.'
-            : 'Tin tốt! Hiện không có cảnh báo nghiêm trọng. Tất cả ao đang hoạt động bình thường.',
+          content: text('Great news! There are no critical alerts at the moment. All ponds are operating normally.', 'Tin tốt! Hiện không có cảnh báo nghiêm trọng. Tất cả ao đang hoạt động bình thường.'),
           suggestions: language === 'en' 
             ? ['Show all alerts', 'Farm summary', 'Water quality']
             : ['Hiện tất cả cảnh báo', 'Tóm tắt trang trại', 'Chất lượng nước'],
@@ -70,9 +68,7 @@ export function FarmChatbot() {
       }
       const alertList = criticalAlerts.map(a => `- ${a.pondId}: ${a.message}`).join('\n');
       return {
-        content: language === 'en'
-          ? `Found ${criticalAlerts.length} critical alert(s):\n${alertList}`
-          : `Tìm thấy ${criticalAlerts.length} cảnh báo nghiêm trọng:\n${alertList}`,
+        content: text(`Found ${criticalAlerts.length} critical alert(s):\n${alertList}`, `Tìm thấy ${criticalAlerts.length} cảnh báo nghiêm trọng:\n${alertList}`),
         suggestions: language === 'en'
           ? ['How to resolve?', 'Show pond details', 'Contact support']
           : ['Cách giải quyết?', 'Chi tiết ao', 'Liên hệ hỗ trợ'],
@@ -87,9 +83,7 @@ export function FarmChatbot() {
       const criticalAlerts = alerts.filter(a => a.severity === 'CRITICAL').length;
       
       return {
-        content: language === 'en'
-          ? `Farm Summary:\n- Total ponds: ${ponds.length}\n- Good status: ${goodPonds}\n- Warning: ${warningPonds}\n- Bad: ${badPonds}\n- Critical alerts: ${criticalAlerts}`
-          : `Tóm tắt trang trại:\n- Tổng số ao: ${ponds.length}\n- Tốt: ${goodPonds}\n- Cảnh báo: ${warningPonds}\n- Xấu: ${badPonds}\n- Cảnh báo nghiêm trọng: ${criticalAlerts}`,
+        content: text(`Farm Summary:\n- Total ponds: ${ponds.length}\n- Good status: ${goodPonds}\n- Warning: ${warningPonds}\n- Bad: ${badPonds}\n- Critical alerts: ${criticalAlerts}`, `Tóm tắt trang trại:\n- Tổng số ao: ${ponds.length}\n- Tốt: ${goodPonds}\n- Cảnh báo: ${warningPonds}\n- Xấu: ${badPonds}\n- Cảnh báo nghiêm trọng: ${criticalAlerts}`),
         suggestions: language === 'en'
           ? ['Show bad ponds', 'Growth metrics', 'Feed analysis']
           : ['Xem ao xấu', 'Chỉ số tăng trưởng', 'Phân tích thức ăn'],
@@ -100,9 +94,7 @@ export function FarmChatbot() {
     if (lowerMessage.includes('water') || lowerMessage.includes('quality') || lowerMessage.includes('nước') || lowerMessage.includes('chất lượng')) {
       if (sensorReadings.length === 0) {
         return {
-          content: language === 'en'
-            ? 'No sensor readings available yet. Please ensure sensors are connected and reporting data.'
-            : 'Chưa có dữ liệu cảm biến. Vui lòng kiểm tra kết nối cảm biến.',
+          content: text('No sensor readings available yet. Please ensure sensors are connected and reporting data.', 'Chưa có dữ liệu cảm biến. Vui lòng kiểm tra kết nối cảm biến.'),
           suggestions: language === 'en'
             ? ['View ponds', 'Farm summary', 'Add report']
             : ['Xem ao', 'Tóm tắt', 'Thêm báo cáo'],
@@ -113,9 +105,7 @@ export function FarmChatbot() {
       const avgPH = sensorReadings.reduce((sum, r) => sum + r.pH, 0) / sensorReadings.length;
       
       return {
-        content: language === 'en'
-          ? `Water Quality Overview:\n- Avg Temperature: ${avgTemp.toFixed(1)}°C\n- Avg Dissolved Oxygen: ${avgDO.toFixed(1)} mg/L\n- Avg pH: ${avgPH.toFixed(2)}\n\nAll parameters are within normal range.`
-          : `Tổng quan chất lượng nước:\n- Nhiệt độ TB: ${avgTemp.toFixed(1)}°C\n- Oxy hòa tan TB: ${avgDO.toFixed(1)} mg/L\n- pH TB: ${avgPH.toFixed(2)}\n\nTất cả thông số trong mức bình thường.`,
+        content: text(`Water Quality Overview:\n- Avg Temperature: ${avgTemp.toFixed(1)}°C\n- Avg Dissolved Oxygen: ${avgDO.toFixed(1)} mg/L\n- Avg pH: ${avgPH.toFixed(2)}\n\nAll parameters are within normal range.`, `Tổng quan chất lượng nước:\n- Nhiệt độ TB: ${avgTemp.toFixed(1)}°C\n- Oxy hòa tan TB: ${avgDO.toFixed(1)} mg/L\n- pH TB: ${avgPH.toFixed(2)}\n\nTất cả thông số trong mức bình thường.`),
         suggestions: language === 'en'
           ? ['Show details', 'Temperature trend', 'pH analysis']
           : ['Xem chi tiết', 'Xu hướng nhiệt độ', 'Phân tích pH'],
@@ -127,9 +117,7 @@ export function FarmChatbot() {
       const latestReports = dailyReports.filter(r => r.doc >= 55);
       if (latestReports.length === 0) {
         return {
-          content: language === 'en'
-            ? 'No recent growth data available. Please submit daily reports for updated metrics.'
-            : 'Không có dữ liệu tăng trưởng gần đây. Vui lòng gửi báo cáo hàng ngày.',
+          content: text('No recent growth data available. Please submit daily reports for updated metrics.', 'Không có dữ liệu tăng trưởng gần đây. Vui lòng gửi báo cáo hàng ngày.'),
           suggestions: language === 'en'
             ? ['Add daily report', 'View ponds', 'Historical data']
             : ['Thêm báo cáo', 'Xem ao', 'Dữ liệu lịch sử'],
@@ -139,9 +127,7 @@ export function FarmChatbot() {
       const avgADG = latestReports.reduce((sum, r) => sum + r.adgGPerDay, 0) / latestReports.length;
       
       return {
-        content: language === 'en'
-          ? `Growth Metrics (DOC 55+):\n- Average Size: ${avgSize.toFixed(1)}g\n- Average ADG: ${avgADG.toFixed(2)}g/day\n\nGrowth rate is on track!`
-          : `Chỉ số tăng trưởng (Ngày 55+):\n- Kích cỡ TB: ${avgSize.toFixed(1)}g\n- ADG TB: ${avgADG.toFixed(2)}g/ngày\n\nTốc độ tăng trưởng tốt!`,
+        content: text(`Growth Metrics (DOC 55+):\n- Average Size: ${avgSize.toFixed(1)}g\n- Average ADG: ${avgADG.toFixed(2)}g/day\n\nGrowth rate is on track!`, `Chỉ số tăng trưởng (Ngày 55+):\n- Kích cỡ TB: ${avgSize.toFixed(1)}g\n- ADG TB: ${avgADG.toFixed(2)}g/ngày\n\nTốc độ tăng trưởng tốt!`),
         suggestions: language === 'en'
           ? ['Compare ponds', 'Mortality analysis', 'Feed efficiency']
           : ['So sánh ao', 'Phân tích hao hụt', 'Hiệu quả thức ăn'],
@@ -152,9 +138,7 @@ export function FarmChatbot() {
     if (lowerMessage.includes('mortality') || lowerMessage.includes('dead') || lowerMessage.includes('hao hụt') || lowerMessage.includes('chết')) {
       if (dailyReports.length === 0) {
         return {
-          content: language === 'en'
-            ? 'No daily reports available yet. Please submit daily reports to track mortality data.'
-            : 'Chưa có báo cáo hàng ngày. Vui lòng gửi báo cáo để theo dõi hao hụt.',
+          content: text('No daily reports available yet. Please submit daily reports to track mortality data.', 'Chưa có báo cáo hàng ngày. Vui lòng gửi báo cáo để theo dõi hao hụt.'),
           suggestions: language === 'en'
             ? ['Add daily report', 'View ponds', 'Farm summary']
             : ['Thêm báo cáo', 'Xem ao', 'Tóm tắt'],
@@ -164,9 +148,7 @@ export function FarmChatbot() {
       const avgMortality = totalMortality / dailyReports.length;
       
       return {
-        content: language === 'en'
-          ? `Mortality Analysis:\n- Total mortality: ${totalMortality.toFixed(1)}kg\n- Average per report: ${avgMortality.toFixed(2)}kg\n\n${avgMortality > 0.5 ? 'Mortality is higher than normal. Consider investigating.' : 'Mortality is within acceptable range.'}`
-          : `Phân tích hao hụt:\n- Tổng hao hụt: ${totalMortality.toFixed(1)}kg\n- TB mỗi báo cáo: ${avgMortality.toFixed(2)}kg\n\n${avgMortality > 0.5 ? 'Hao hụt cao hơn bình thường. Cần kiểm tra.' : 'Hao hụt trong mức chấp nhận.'}`,
+        content: text(`Mortality Analysis:\n- Total mortality: ${totalMortality.toFixed(1)}kg\n- Average per report: ${avgMortality.toFixed(2)}kg\n\n${avgMortality > 0.5 ? 'Mortality is higher than normal. Consider investigating.' : 'Mortality is within acceptable range.'}`, `Phân tích hao hụt:\n- Tổng hao hụt: ${totalMortality.toFixed(1)}kg\n- TB mỗi báo cáo: ${avgMortality.toFixed(2)}kg\n\n${avgMortality > 0.5 ? 'Hao hụt cao hơn bình thường. Cần kiểm tra.' : 'Hao hụt trong mức chấp nhận.'}`),
         suggestions: language === 'en'
           ? ['Find cause', 'Treatment options', 'Best practices']
           : ['Tìm nguyên nhân', 'Phương án điều trị', 'Thực hành tốt'],
@@ -177,9 +159,7 @@ export function FarmChatbot() {
     if (lowerMessage.includes('harvest') || lowerMessage.includes('thu hoạch') || lowerMessage.includes('harvested')) {
       if (harvests.length === 0) {
         return {
-          content: language === 'en'
-            ? 'No harvest records available yet. Record harvests from the Ponds page to track your production.'
-            : 'Chưa có dữ liệu thu hoạch. Ghi nhận thu hoạch từ trang Ao để theo dõi sản lượng.',
+          content: text('No harvest records available yet. Record harvests from the Ponds page to track your production.', 'Chưa có dữ liệu thu hoạch. Ghi nhận thu hoạch từ trang Ao để theo dõi sản lượng.'),
           suggestions: language === 'en'
             ? ['View ponds', 'Farm summary', 'Add daily report']
             : ['Xem ao', 'Tóm tắt', 'Thêm báo cáo'],
@@ -194,9 +174,7 @@ export function FarmChatbot() {
         
         if (pondHarvests.length === 0) {
           return {
-            content: language === 'en'
-              ? `No harvest records found for pond ${pondId}. Record a harvest from the Ponds page.`
-              : `Không tìm thấy dữ liệu thu hoạch cho ao ${pondId}. Ghi nhận thu hoạch từ trang Ao.`,
+            content: text(`No harvest records found for pond ${pondId}. Record a harvest from the Ponds page.`, `Không tìm thấy dữ liệu thu hoạch cho ao ${pondId}. Ghi nhận thu hoạch từ trang Ao.`),
             suggestions: language === 'en'
               ? ['View all harvests', 'Pond details', 'Farm summary']
               : ['Xem tất cả thu hoạch', 'Chi tiết ao', 'Tóm tắt'],
@@ -211,9 +189,7 @@ export function FarmChatbot() {
         )[0];
         
         return {
-          content: language === 'en'
-            ? `Harvest Summary for Pond ${pondId}:\n\n- Total Harvested: ${totalHarvested.toFixed(1)} kg\n- Complete Harvests: ${completeHarvests}\n- Partial Harvests: ${partialHarvests}\n- Latest Harvest: ${new Date(latestHarvest.harvestedAt).toLocaleDateString()} (${latestHarvest.amountKg} kg)`
-            : `Tóm tắt thu hoạch Ao ${pondId}:\n\n- Tổng thu hoạch: ${totalHarvested.toFixed(1)} kg\n- Thu hoạch hoàn toàn: ${completeHarvests}\n- Thu hoạch một phần: ${partialHarvests}\n- Thu hoạch gần nhất: ${new Date(latestHarvest.harvestedAt).toLocaleDateString()} (${latestHarvest.amountKg} kg)`,
+          content: text(`Harvest Summary for Pond ${pondId}:\n\n- Total Harvested: ${totalHarvested.toFixed(1)} kg\n- Complete Harvests: ${completeHarvests}\n- Partial Harvests: ${partialHarvests}\n- Latest Harvest: ${new Date(latestHarvest.harvestedAt).toLocaleDateString()} (${latestHarvest.amountKg} kg)`, `Tóm tắt thu hoạch Ao ${pondId}:\n\n- Tổng thu hoạch: ${totalHarvested.toFixed(1)} kg\n- Thu hoạch hoàn toàn: ${completeHarvests}\n- Thu hoạch một phần: ${partialHarvests}\n- Thu hoạch gần nhất: ${new Date(latestHarvest.harvestedAt).toLocaleDateString()} (${latestHarvest.amountKg} kg)`),
           suggestions: language === 'en'
             ? ['Farm harvest summary', 'Compare ponds', 'View pond details']
             : ['Tóm tắt thu hoạch', 'So sánh ao', 'Chi tiết ao'],
@@ -237,9 +213,7 @@ export function FarmChatbot() {
       const topList = topPonds.map(([id, kg]) => `- ${id}: ${kg.toFixed(1)} kg`).join('\n');
       
       return {
-        content: language === 'en'
-          ? `Farm Harvest Summary:\n\n- Total Harvested: ${totalHarvested.toFixed(1)} kg\n- Complete Harvests: ${completeHarvests}\n- Partial Harvests: ${partialHarvests}\n- Ponds Harvested: ${uniquePonds}\n\n**Top Ponds by Harvest:**\n${topList}`
-          : `Tóm tắt thu hoạch trang trại:\n\n- Tổng thu hoạch: ${totalHarvested.toFixed(1)} kg\n- Thu hoạch hoàn toàn: ${completeHarvests}\n- Thu hoạch một phần: ${partialHarvests}\n- Số ao thu hoạch: ${uniquePonds}\n\n**Top ao theo thu hoạch:**\n${topList}`,
+        content: text(`Farm Harvest Summary:\n\n- Total Harvested: ${totalHarvested.toFixed(1)} kg\n- Complete Harvests: ${completeHarvests}\n- Partial Harvests: ${partialHarvests}\n- Ponds Harvested: ${uniquePonds}\n\n**Top Ponds by Harvest:**\n${topList}`, `Tóm tắt thu hoạch trang trại:\n\n- Tổng thu hoạch: ${totalHarvested.toFixed(1)} kg\n- Thu hoạch hoàn toàn: ${completeHarvests}\n- Thu hoạch một phần: ${partialHarvests}\n- Số ao thu hoạch: ${uniquePonds}\n\n**Top ao theo thu hoạch:**\n${topList}`),
         suggestions: language === 'en'
           ? ['Harvest pond A1', 'Growth trends', 'Feed efficiency']
           : ['Thu hoạch ao A1', 'Xu hướng tăng trưởng', 'Hiệu quả thức ăn'],
@@ -270,9 +244,7 @@ export function FarmChatbot() {
         
         if (!pond) {
           return {
-            content: language === 'en'
-              ? `Pond ${pondId} not found in the system. Available ponds: ${ponds.map(p => p.pondId).join(', ') || 'None created yet'}`
-              : `Không tìm thấy Ao ${pondId}. Các ao có sẵn: ${ponds.map(p => p.pondId).join(', ') || 'Chưa có ao nào'}`,
+            content: text(`Pond ${pondId} not found in the system. Available ponds: ${ponds.map(p => p.pondId).join(', ') || 'None created yet'}`, `Không tìm thấy Ao ${pondId}. Các ao có sẵn: ${ponds.map(p => p.pondId).join(', ') || 'Chưa có ao nào'}`),
             suggestions: language === 'en'
               ? ['View all ponds', 'Farm summary', 'Add pond']
               : ['Xem tất cả ao', 'Tóm tắt', 'Thêm ao'],
@@ -282,18 +254,14 @@ export function FarmChatbot() {
         const result = calculateBiomass(pondReports);
         if (result.valid && result.latestReport) {
           return {
-            content: language === 'en'
-              ? `Biomass Report for Pond ${pondId}:\n\n- Current DOC: ${result.latestReport.doc} days\n- Net Biomass: ${result.biomass.toFixed(1)} kg\n- Total Food Fed: ${result.totalFood.toFixed(1)} kg\n- Total Mortality: ${result.totalMortality.toFixed(2)} kg`
-              : `Báo cáo sinh khối Ao ${pondId}:\n\n- DOC hiện tại: ${result.latestReport.doc} ngày\n- Sinh khối ròng: ${result.biomass.toFixed(1)} kg\n- Tổng thức ăn: ${result.totalFood.toFixed(1)} kg\n- Tổng hao hụt: ${result.totalMortality.toFixed(2)} kg`,
+            content: text(`Biomass Report for Pond ${pondId}:\n\n- Current DOC: ${result.latestReport.doc} days\n- Net Biomass: ${result.biomass.toFixed(1)} kg\n- Total Food Fed: ${result.totalFood.toFixed(1)} kg\n- Total Mortality: ${result.totalMortality.toFixed(2)} kg`, `Báo cáo sinh khối Ao ${pondId}:\n\n- DOC hiện tại: ${result.latestReport.doc} ngày\n- Sinh khối ròng: ${result.biomass.toFixed(1)} kg\n- Tổng thức ăn: ${result.totalFood.toFixed(1)} kg\n- Tổng hao hụt: ${result.totalMortality.toFixed(2)} kg`),
             suggestions: language === 'en'
               ? ['Compare ponds', 'Feed efficiency', 'Growth trend']
               : ['So sánh ao', 'Hiệu quả thức ăn', 'Xu hướng tăng trưởng'],
           };
         } else {
           return {
-            content: language === 'en'
-              ? `Pond ${pondId} found but no daily reports available yet. Please submit daily reports to calculate biomass.`
-              : `Tìm thấy Ao ${pondId} nhưng chưa có báo cáo hàng ngày. Vui lòng gửi báo cáo để tính sinh khối.`,
+            content: text(`Pond ${pondId} found but no daily reports available yet. Please submit daily reports to calculate biomass.`, `Tìm thấy Ao ${pondId} nhưng chưa có báo cáo hàng ngày. Vui lòng gửi báo cáo để tính sinh khối.`),
             suggestions: language === 'en'
               ? ['Add daily report', 'View pond details', 'Farm summary']
               : ['Thêm báo cáo', 'Chi tiết ao', 'Tóm tắt'],
@@ -310,9 +278,7 @@ export function FarmChatbot() {
       
       if (biomassByPond.length === 0) {
         return {
-          content: language === 'en'
-            ? 'No biomass data available yet. Please submit daily reports for ponds to calculate biomass estimates.'
-            : 'Chưa có dữ liệu sinh khối. Vui lòng gửi báo cáo hàng ngày để tính toán.',
+          content: text('No biomass data available yet. Please submit daily reports for ponds to calculate biomass estimates.', 'Chưa có dữ liệu sinh khối. Vui lòng gửi báo cáo hàng ngày để tính toán.'),
           suggestions: language === 'en'
             ? ['Add daily report', 'View ponds', 'Farm summary']
             : ['Thêm báo cáo', 'Xem ao', 'Tóm tắt'],
@@ -324,9 +290,7 @@ export function FarmChatbot() {
       const topList = topPonds.map(p => `- ${p.pondId}: ${p.biomass.toFixed(1)} kg`).join('\n');
       
       return {
-        content: language === 'en'
-          ? `Farm Biomass Summary:\n\n- Total Estimated Biomass: ${totalBiomass.toFixed(1)} kg\n\n**Top 5 Ponds by Biomass:**\n${topList}`
-          : `Tóm tắt sinh khối trang trại:\n\n- Tổng sinh khối ước tính: ${totalBiomass.toFixed(1)} kg\n\n**Top 5 ao theo sinh khối:**\n${topList}`,
+        content: text(`Farm Biomass Summary:\n\n- Total Estimated Biomass: ${totalBiomass.toFixed(1)} kg\n\n**Top 5 Ponds by Biomass:**\n${topList}`, `Tóm tắt sinh khối trang trại:\n\n- Tổng sinh khối ước tính: ${totalBiomass.toFixed(1)} kg\n\n**Top 5 ao theo sinh khối:**\n${topList}`),
         suggestions: language === 'en'
           ? ['Biomass pond A1', 'Feed analysis', 'Growth trends']
           : ['Sinh khối ao A1', 'Phân tích thức ăn', 'Xu hướng tăng trưởng'],
@@ -385,7 +349,7 @@ export function FarmChatbot() {
         .slice(0, 5)
         .map(([key, kg]) => {
           const feedType = feedTypes.find(f => f.key === key);
-          const name = feedType ? (language === 'en' ? feedType.nameEn : feedType.nameVi) : key;
+          const name = feedType ? (language === 'vi' ? feedType.nameVi : feedType.nameEn) : key;
           return `- ${name}: ${kg.toFixed(1)} kg`;
         })
         .join('\n');
@@ -396,7 +360,7 @@ export function FarmChatbot() {
         .slice(0, 3)
         .map(([key, count]) => {
           const treatmentType = treatmentTypes.find(t => t.key === key);
-          const name = treatmentType ? (language === 'en' ? treatmentType.nameEn : treatmentType.nameVi) : key;
+          const name = treatmentType ? (language === 'vi' ? treatmentType.nameVi : treatmentType.nameEn) : key;
           return `- ${name}: ${count}x`;
         })
         .join('\n');
@@ -407,15 +371,13 @@ export function FarmChatbot() {
         .slice(0, 3)
         .map(([key, count]) => {
           const supplementType = supplementTypes.find(s => s.key === key);
-          const name = supplementType ? (language === 'en' ? supplementType.nameEn : supplementType.nameVi) : key;
+          const name = supplementType ? (language === 'vi' ? supplementType.nameVi : supplementType.nameEn) : key;
           return `- ${name}: ${count}x`;
         })
         .join('\n');
       
       return {
-        content: language === 'en'
-          ? `Inventory Usage (Last 30 Days):\n\n**Feed Usage:** ${totalFeedKg.toFixed(1)} kg total\n${feedList || '- No feed data'}\n\n**Treatments:** ${totalTreatments} applications\n${treatmentList || '- No treatments'}\n\n**Supplements:** ${totalSupplements} applications\n${supplementList || '- No supplements'}`
-          : `Sử dụng kho (30 ngày qua):\n\n**Thức ăn:** ${totalFeedKg.toFixed(1)} kg tổng\n${feedList || '- Không có dữ liệu'}\n\n**Điều trị:** ${totalTreatments} lần\n${treatmentList || '- Không có điều trị'}\n\n**Bổ sung:** ${totalSupplements} lần\n${supplementList || '- Không có bổ sung'}`,
+        content: text(`Inventory Usage (Last 30 Days):\n\n**Feed Usage:** ${totalFeedKg.toFixed(1)} kg total\n${feedList || '- No feed data'}\n\n**Treatments:** ${totalTreatments} applications\n${treatmentList || '- No treatments'}\n\n**Supplements:** ${totalSupplements} applications\n${supplementList || '- No supplements'}`, `Sử dụng kho (30 ngày qua):\n\n**Thức ăn:** ${totalFeedKg.toFixed(1)} kg tổng\n${feedList || '- Không có dữ liệu'}\n\n**Điều trị:** ${totalTreatments} lần\n${treatmentList || '- Không có điều trị'}\n\n**Bổ sung:** ${totalSupplements} lần\n${supplementList || '- Không có bổ sung'}`),
         suggestions: language === 'en'
           ? ['Feed efficiency', 'Treatment history', 'Farm summary']
           : ['Hiệu quả thức ăn', 'Lịch sử điều trị', 'Tóm tắt'],
@@ -441,24 +403,16 @@ export function FarmChatbot() {
         const totalMortality = pondReports.reduce((sum, r) => sum + r.mortalityKg, 0);
         const netBiomass = totalFood - totalMortality;
         
-        let content = language === 'en'
-          ? `Pond ${pondId} Summary:\n\n**Status & Environment:**\n- Status: ${pond.status}\n- Shrimp Type: ${pond.shrimpType}\n- Pond Size: ${pond.sizeM2} m2`
-          : `Ao ${pondId} Tóm tắt:\n\n**Tình trạng & Môi trường:**\n- Tình trạng: ${pond.status}\n- Loại tôm: ${pond.shrimpType}\n- Diện tích: ${pond.sizeM2} m2`;
+        let content = text(`Pond ${pondId} Summary:\n\n**Status & Environment:**\n- Status: ${pond.status}\n- Shrimp Type: ${pond.shrimpType}\n- Pond Size: ${pond.sizeM2} m2`, `Ao ${pondId} Tóm tắt:\n\n**Tình trạng & Môi trường:**\n- Tình trạng: ${pond.status}\n- Loại tôm: ${pond.shrimpType}\n- Diện tích: ${pond.sizeM2} m2`);
         
         if (sensor) {
-          content += language === 'en'
-            ? `\n- Temperature: ${sensor.temperature.toFixed(1)}°C\n- DO: ${sensor.dissolvedOxygen.toFixed(1)} mg/L\n- pH: ${sensor.pH.toFixed(2)}`
-            : `\n- Nhiệt độ: ${sensor.temperature.toFixed(1)}°C\n- DO: ${sensor.dissolvedOxygen.toFixed(1)} mg/L\n- pH: ${sensor.pH.toFixed(2)}`;
+          content += text(`\n- Temperature: ${sensor.temperature.toFixed(1)}°C\n- DO: ${sensor.dissolvedOxygen.toFixed(1)} mg/L\n- pH: ${sensor.pH.toFixed(2)}`, `\n- Nhiệt độ: ${sensor.temperature.toFixed(1)}°C\n- DO: ${sensor.dissolvedOxygen.toFixed(1)} mg/L\n- pH: ${sensor.pH.toFixed(2)}`);
         }
         
         if (latestReport) {
-          content += language === 'en'
-            ? `\n\n**Feed & Mortality Summary:**\n- Current DOC: ${latestReport.doc} days\n- Current Size: ${latestReport.sizeG?.toFixed(1) || 'N/A'}g\n- ADG: ${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/day\n- Total Food Fed: ${totalFood.toFixed(1)} kg\n- Total Mortality: ${totalMortality.toFixed(2)} kg\n- Net Biomass: ${netBiomass.toFixed(1)} kg`
-            : `\n\n**Thức ăn & Hao hụt:**\n- DOC hiện tại: ${latestReport.doc} ngày\n- Kích cỡ: ${latestReport.sizeG?.toFixed(1) || 'N/A'}g\n- ADG: ${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/ngày\n- Tổng thức ăn: ${totalFood.toFixed(1)} kg\n- Tổng hao hụt: ${totalMortality.toFixed(2)} kg\n- Sinh khối ròng: ${netBiomass.toFixed(1)} kg`;
+          content += text(`\n\n**Feed & Mortality Summary:**\n- Current DOC: ${latestReport.doc} days\n- Current Size: ${latestReport.sizeG?.toFixed(1) || 'N/A'}g\n- ADG: ${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/day\n- Total Food Fed: ${totalFood.toFixed(1)} kg\n- Total Mortality: ${totalMortality.toFixed(2)} kg\n- Net Biomass: ${netBiomass.toFixed(1)} kg`, `\n\n**Thức ăn & Hao hụt:**\n- DOC hiện tại: ${latestReport.doc} ngày\n- Kích cỡ: ${latestReport.sizeG?.toFixed(1) || 'N/A'}g\n- ADG: ${latestReport.adgGPerDay?.toFixed(2) || 'N/A'}g/ngày\n- Tổng thức ăn: ${totalFood.toFixed(1)} kg\n- Tổng hao hụt: ${totalMortality.toFixed(2)} kg\n- Sinh khối ròng: ${netBiomass.toFixed(1)} kg`);
         } else {
-          content += language === 'en'
-            ? '\n\n*No daily reports available for this pond yet.*'
-            : '\n\n*Chưa có báo cáo hàng ngày cho ao này.*';
+          content += text('\n\n*No daily reports available for this pond yet.*', '\n\n*Chưa có báo cáo hàng ngày cho ao này.*');
         }
         
         return {
@@ -472,9 +426,7 @@ export function FarmChatbot() {
 
     // Default / Help
     return {
-      content: language === 'en'
-        ? 'I can help you with:\n- Critical alerts and warnings\n- Farm overview and status\n- Water quality monitoring\n- Growth and mortality analysis\n- Harvest summary and amounts\n- Biomass calculations\n- Inventory usage (feed, treatments, supplements)\n- Individual pond information\n\nWhat would you like to know?'
-        : 'Tôi có thể giúp bạn với:\n- Cảnh báo nghiêm trọng\n- Tổng quan trang trại\n- Giám sát chất lượng nước\n- Phân tích tăng trưởng và hao hụt\n- Tóm tắt thu hoạch và sản lượng\n- Tính toán sinh khối\n- Sử dụng kho (thức ăn, thuốc, bổ sung)\n- Thông tin từng ao\n\nBạn muốn biết gì?',
+      content: text('I can help you with:\n- Critical alerts and warnings\n- Farm overview and status\n- Water quality monitoring\n- Growth and mortality analysis\n- Harvest summary and amounts\n- Biomass calculations\n- Inventory usage (feed, treatments, supplements)\n- Individual pond information\n\nWhat would you like to know?', 'Tôi có thể giúp bạn với:\n- Cảnh báo nghiêm trọng\n- Tổng quan trang trại\n- Giám sát chất lượng nước\n- Phân tích tăng trưởng và hao hụt\n- Tóm tắt thu hoạch và sản lượng\n- Tính toán sinh khối\n- Sử dụng kho (thức ăn, thuốc, bổ sung)\n- Thông tin từng ao\n\nBạn muốn biết gì?'),
       suggestions: language === 'en'
         ? ['Show alerts', 'Farm summary', 'Inventory usage']
         : ['Hiện cảnh báo', 'Tóm tắt', 'Sử dụng kho'],
@@ -511,7 +463,7 @@ export function FarmChatbot() {
         const response = await fetch('/api/chat/message', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: userInput }),
+          body: JSON.stringify({ message: userInput, language }),
         });
 
         if (response.ok && response.body) {
